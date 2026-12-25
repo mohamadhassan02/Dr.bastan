@@ -2,133 +2,169 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-    <div id="pharmacyInfo" style="color:#e4c987; padding:10px 0;">
-    <strong id="pharmacyName"></strong>
-    <span id="managerName"></span>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101b32">
+    <title>داشبورد مدیریت داروخانه</title>
+    <link rel="stylesheet" href="dashboard.css">
+</head>
+
+<body>
+
+<div class="dashboard">
+
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-icon">م</div>
+            <div>
+                <h2>مدیریت</h2>
+                <small>سامانه مدیریت داروخانه</small>
+            </div>
+        </div>
+
+        <nav>
+            <a class="active" href="dashboard.html">🏠 داشبورد</a>
+            <a href="tasks.html">📋 وظایف من</a>
+            <a href="employees.html">👥 مدیریت کارکنان</a>
+            <a href="expiry.html">💊 انقضای داروها</a>
+            <a href="orders.html">📦 کسری و سفارش دارو</a>
+            <a href="notes.html">📝 دفترچه یادداشت</a>
+            <a href="#">⚙️ تنظیمات</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <span>نسخه اولیه نرم‌افزار</span>
+        </div>
+
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+
+            <div>
+                <h1 id="dashboardPharmacyName">داشبورد مدیریت</h1>
+                <p id="dashboardManagerName">به سامانه مدیریت خوش آمدید 🌷</p>
+            </div>
+
+            <div class="profile">
+                <div class="avatar">م</div>
+                <div>
+                    <strong id="profileManagerName">مدیر سیستم</strong>
+                    <small>مدیر اصلی داروخانه</small>
+                </div>
+            </div>
+
+        </header>
+
+        <section class="welcome">
+            <div>
+                <h2 id="welcomeTitle">روز بخیر، مدیر عزیز 👋</h2>
+                <p>امروز را با برنامه‌ریزی بهتر شروع کنید.</p>
+            </div>
+            <div class="welcome-icon">📊</div>
+        </section>
+
+        <section class="stats">
+
+            <div class="stat-card">
+                <span>📋</span>
+                <p>وظایف امروز</p>
+                <h2>۰</h2>
+            </div>
+
+            <div class="stat-card">
+                <span>👥</span>
+                <p>کارکنان</p>
+                <h2>۰</h2>
+            </div>
+
+            <div class="stat-card">
+                <span>📦</span>
+                <p>سفارش‌های در انتظار</p>
+                <h2>۰</h2>
+            </div>
+
+            <div class="stat-card">
+                <span>💊</span>
+                <p>هشدار انقضا</p>
+                <h2>۰</h2>
+            </div>
+
+        </section>
+
+        <section class="content-grid">
+
+            <div class="panel">
+                <h3>کارهای امروز</h3>
+                <p class="empty">
+                    برای مشاهده و مدیریت وظایف وارد بخش وظایف شوید.
+                </p>
+                <a href="tasks.html">مشاهده وظایف</a>
+            </div>
+
+            <div class="panel">
+                <h3>یادآوری انقضای داروها</h3>
+                <p class="empty">
+                    تاریخ انقضای داروها را بررسی کنید.
+                </p>
+                <a href="expiry.html">مشاهده انقضا</a>
+            </div>
+
+            <div class="panel">
+                <h3>کسری و سفارش دارو</h3>
+                <p class="empty">
+                    وضعیت داروهای در انتظار سفارش را بررسی کنید.
+                </p>
+                <a href="orders.html">مشاهده سفارش‌ها</a>
+            </div>
+
+            <div class="panel">
+                <h3>یادداشت‌های مدیر</h3>
+                <p class="empty">
+                    یادداشت‌ها و پیگیری‌های مدیریتی خود را ثبت کنید.
+                </p>
+                <a href="notes.html">ورود به دفترچه یادداشت</a>
+            </div>
+
+        </section>
+
+    </main>
+
 </div>
 
 <script>
-const profile = JSON.parse(
-    localStorage.getItem("pharmacy_profile_v1") || "null"
-);
+(function () {
 
-if (profile) {
-    document.getElementById("pharmacyName").textContent =
-        "داروخانه: " + profile.pharmacyName;
+    try {
+        const profile = JSON.parse(
+            localStorage.getItem("pharmacy_profile_v1") || "null"
+        );
 
-    document.getElementById("managerName").textContent =
-        " | مدیر: " + profile.managerName;
-}
+        if (!profile) return;
+
+        const pharmacyName = profile.pharmacyName || "داروخانه";
+        const managerName = profile.managerName || "مدیر";
+
+        document.getElementById("dashboardPharmacyName").textContent =
+            pharmacyName;
+
+        document.getElementById("dashboardManagerName").textContent =
+            "به سامانه مدیریت " + pharmacyName + " خوش آمدید 🌷";
+
+        document.getElementById("profileManagerName").textContent =
+            managerName;
+
+        document.getElementById("welcomeTitle").textContent =
+            "روز بخیر، " + managerName + " 👋";
+
+    } catch (error) {
+        console.error("خطا در خواندن اطلاعات داروخانه:", error);
+    }
+
+})();
 </script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>داشبورد مدیریت</title>
-    <link rel="stylesheet" href="dashboard.css">
-</head>
-<body>
-
-    <div class="dashboard">
-
-        <aside class="sidebar">
-            <div class="brand">
-                <div class="brand-icon">م</div>
-                <div>
-                    <h2>مدیریت</h2>
-                    <small>سامانه مدیریت داروخانه</small>
-                </div>
-            </div>
-
-            <nav>
-                <a class="active" href="#">🏠 داشبورد</a>
-                <a href="tasks.html">📋 وظایف من</a>
-                <a href="#">👥 مدیریت کارکنان</a>
-                <a href="#">🕒 حضور و غیاب</a>
-                <a href="#">📅 برنامه شیفت‌ها</a>
-                <a href="expiry.html">💊 انقضای داروها</a>
-                <a href="orders.html">📦 کسری و سفارش دارو</a>
-                <a href="notes.html">📝 دفترچه یادداشت</a>
-                <a href="#">⚙️ تنظیمات</a>
-            </nav>
-
-            <div class="sidebar-bottom">
-                <span>نسخه اولیه نرم‌افزار</span>
-            </div>
-        </aside>
-
-        <main class="main-content">
-
-            <header class="topbar">
-                <div>
-                    <h1>داشبورد مدیریت</h1>
-                    <p>به سامانه مدیریت خوش آمدید 🌷</p>
-                </div>
-                <div class="profile">
-                    <div class="avatar">م</div>
-                    <div>
-                        <strong>مدیر سیستم</strong>
-                        <small>مدیر کل</small>
-                    </div>
-                </div>
-            </header>
-
-            <section class="welcome">
-                <div>
-                    <h2>روز بخیر، مدیر عزیز 👋</h2>
-                    <p>امروز را با برنامه‌ریزی بهتر شروع کنید.</p>
-                </div>
-                <div class="welcome-icon">📊</div>
-            </section>
-
-            <section class="stats">
-                <div class="stat-card">
-                    <span>📋</span>
-                    <p>وظایف امروز</p>
-                    <h2>۰</h2>
-                </div>
-
-                <div class="stat-card">
-                    <span>👥</span>
-                    <p>کارکنان</p>
-                    <h2>۰</h2>
-                </div>
-
-                <div class="stat-card">
-                    <span>🕒</span>
-                    <p>حضور امروز</p>
-                    <h2>۰</h2>
-                </div>
-
-                <div class="stat-card">
-                    <span>💊</span>
-                    <p>هشدار انقضا</p>
-                    <h2>۰</h2>
-                </div>
-            </section>
-
-            <section class="content-grid">
-                <div class="panel">
-                    <h3>کارهای امروز</h3>
-                    <p class="empty">هنوز وظیفه‌ای ثبت نشده است.</p>
-                </div>
-
-                <div class="panel">
-                    <h3>یادآوری‌ها</h3>
-                    <p class="empty">یادآوری جدیدی وجود ندارد.</p>
-                </div>
-
-                <div class="panel">
-                    <h3>برنامه امروز</h3>
-                    <p class="empty">برنامه‌ای ثبت نشده است.</p>
-                </div>
-
-                <div class="panel">
-                    <h3>یادداشت‌های مدیر</h3>
-                    <p class="empty">یادداشتی ثبت نشده است.</p>
-                </div>
-            </section>
-
-        </main>
-    </div>
 
 </body>
 </html>
