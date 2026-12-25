@@ -135,7 +135,6 @@
         سامانه مدیریت و کنترل داروخانه
     </p>
 
-    <!-- ثبت نام -->
     <form id="registerForm" class="hidden">
 
         <label for="pharmacyName">نام داروخانه</label>
@@ -168,7 +167,6 @@
         </button>
     </form>
 
-    <!-- ورود -->
     <form id="loginForm" class="hidden">
 
         <label for="loginEmail">ایمیل</label>
@@ -192,7 +190,6 @@
         </button>
     </form>
 
-    <!-- تکمیل مشخصات داروخانه -->
     <form id="setupForm" class="hidden">
 
         <label for="setupPharmacyName">نام داروخانه</label>
@@ -215,15 +212,14 @@
     </p>
 </div>
 
-<!-- کتابخانه رسمی Supabase JS -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <script>
 const PROJECT_URL =
     "https://a4igcvsgy0i47oxreurz.baas.arianet.app";
 
-// فقط کلید Publishable آریانت را اینجا قرار بده.
-const PUBLISHABLE_KEY = "baas_pub_1gS7BohVKwEzQuqvOihVR6mxxI8JzDRd";
+// کلید عمومی Anon آریانت
+const ANON_KEY = "eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfNDNiNTI3ZjRiZjg2NzdjYSIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTM1NzI4MTAsImlhdCI6MTc5ODIxMjgxMCwiaXNzIjoiaHR0cHM6Ly9hNGlnY3ZzZ3kwaTQ3b3hyZXVyei5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJhNGlnY3ZzZ3kwaTQ3b3hyZXVyeiIsInJvbGUiOiJhbm9uIn0.-JX0x8UHOWW1p8dYEO2QNic7a55Ur1c_ij5ZWhy4_ePIRSZMw5uG_xaljO40gb_ZTe1YabR9JaYJkzKUlP1VBw";
 
 const SITE_URL =
     "https://mohamadhassan02.github.io/Dr.bastan/";
@@ -313,20 +309,21 @@ function setBusy(value) {
 
 function getFriendlyError(error) {
     const text = error?.message || "خطای نامشخص";
+    const lower = text.toLowerCase();
 
-    if (text.toLowerCase().includes("invalid login credentials")) {
+    if (lower.includes("invalid login credentials")) {
         return "ایمیل یا رمز عبور اشتباه است.";
     }
 
-    if (text.toLowerCase().includes("email not confirmed")) {
+    if (lower.includes("email not confirmed")) {
         return "ایمیل شما هنوز تأیید نشده است.";
     }
 
-    if (text.toLowerCase().includes("user already registered")) {
+    if (lower.includes("user already registered")) {
         return "این ایمیل قبلاً ثبت‌نام کرده است. وارد شوید.";
     }
 
-    if (text.toLowerCase().includes("already connected")) {
+    if (lower.includes("already connected")) {
         return "این حساب قبلاً به داروخانه متصل شده است.";
     }
 
@@ -385,7 +382,7 @@ async function createPharmacy(pharmacyName, managerName) {
         return;
     }
 
-    const { data, error } = await supabaseClient.rpc(
+    const { error } = await supabaseClient.rpc(
         "create_pharmacy",
         {
             p_pharmacy_name: name,
@@ -405,7 +402,7 @@ async function createPharmacy(pharmacyName, managerName) {
     window.location.href = "dashboard.html";
 }
 
-// ثبت نام
+// ثبت‌نام
 registerForm.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -501,7 +498,7 @@ loginForm.addEventListener("submit", async event => {
     }
 });
 
-// ایجاد داروخانه برای حسابی که قبلاً ثبت نام کرده
+// ایجاد داروخانه برای حسابی که قبلاً ثبت‌نام کرده
 setupForm.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -534,22 +531,16 @@ document.getElementById("showRegisterButton")
 
 // راه‌اندازی
 async function initialize() {
-    if (
-        !window.supabase ||
-        !PUBLISHABLE_KEY ||
-        PUBLISHABLE_KEY ==="baas_pub_1gS7BohVKwEzQuqvOihVR6mxxI8JzDRd"
-    ) {
+    if (!window.supabase || !ANON_KEY || ANON_KEY === "PASTE_ANON_KEY_HERE") {
         showRegister();
-        showMessage(
-            "ابتدا کلید Publishable آریانت را در کد قرار دهید."
-        );
+        showMessage("کلید اتصال آریانت تنظیم نشده است.");
         return;
     }
 
     try {
         supabaseClient = window.supabase.createClient(
             PROJECT_URL,
-            PUBLISHABLE_KEY,
+            ANON_KEY,
             {
                 auth: {
                     persistSession: true,
