@@ -8,13 +8,11 @@
     <title>داشبورد مدیریت داروخانه</title>
     <link rel="stylesheet" href="dashboard.css">
 </head>
-
 <body>
 
 <div class="dashboard">
 
     <aside class="sidebar">
-
         <div class="brand">
             <div class="brand-icon">م</div>
             <div>
@@ -36,13 +34,11 @@
         <div class="sidebar-bottom">
             <span>نسخه اولیه نرم‌افزار</span>
         </div>
-
     </aside>
 
     <main class="main-content">
 
         <header class="topbar">
-
             <div>
                 <h1 id="dashboardPharmacyName">داشبورد مدیریت</h1>
                 <p id="dashboardManagerName">به سامانه مدیریت خوش آمدید 🌷</p>
@@ -55,7 +51,6 @@
                     <small>مدیر اصلی داروخانه</small>
                 </div>
             </div>
-
         </header>
 
         <section class="welcome">
@@ -70,20 +65,20 @@
 
             <div class="stat-card">
                 <span>📋</span>
-                <p>وظایف امروز</p>
-                <h2>۰</h2>
+                <p>کل وظایف</p>
+                <h2 id="totalTasks">۰</h2>
             </div>
 
             <div class="stat-card">
-                <span>👥</span>
-                <p>کارکنان</p>
-                <h2>۰</h2>
+                <span>✅</span>
+                <p>وظایف انجام‌شده</p>
+                <h2 id="doneTasks">۰</h2>
             </div>
 
             <div class="stat-card">
-                <span>📦</span>
-                <p>سفارش‌های در انتظار</p>
-                <h2>۰</h2>
+                <span>⏳</span>
+                <p>وظایف باقی‌مانده</p>
+                <h2 id="remainingTasks">۰</h2>
             </div>
 
             <div class="stat-card">
@@ -131,38 +126,58 @@
         </section>
 
     </main>
-
 </div>
 
 <script>
 (function () {
-
+    // نمایش اطلاعات داروخانه و مدیر
     try {
         const profile = JSON.parse(
             localStorage.getItem("pharmacy_profile_v1") || "null"
         );
 
-        if (!profile) return;
+        if (profile) {
+            const pharmacyName = profile.pharmacyName || "داروخانه";
+            const managerName = profile.managerName || "مدیر";
 
-        const pharmacyName = profile.pharmacyName || "داروخانه";
-        const managerName = profile.managerName || "مدیر";
+            document.getElementById("dashboardPharmacyName").textContent =
+                pharmacyName;
 
-        document.getElementById("dashboardPharmacyName").textContent =
-            pharmacyName;
+            document.getElementById("dashboardManagerName").textContent =
+                "به سامانه مدیریت " + pharmacyName + " خوش آمدید 🌷";
 
-        document.getElementById("dashboardManagerName").textContent =
-            "به سامانه مدیریت " + pharmacyName + " خوش آمدید 🌷";
+            document.getElementById("profileManagerName").textContent =
+                managerName;
 
-        document.getElementById("profileManagerName").textContent =
-            managerName;
-
-        document.getElementById("welcomeTitle").textContent =
-            "روز بخیر، " + managerName + " 👋";
-
+            document.getElementById("welcomeTitle").textContent =
+                "روز بخیر، " + managerName + " 👋";
+        }
     } catch (error) {
         console.error("خطا در خواندن اطلاعات داروخانه:", error);
     }
 
+    // شمارش وظایف
+    try {
+        const tasks = JSON.parse(
+            localStorage.getItem("pharmacy_tasks_v1") || "[]"
+        );
+
+        const validTasks = Array.isArray(tasks) ? tasks : [];
+        const done = validTasks.filter(task => task.done === true).length;
+        const remaining = validTasks.length - done;
+
+        document.getElementById("totalTasks").textContent =
+            validTasks.length.toLocaleString("fa-IR");
+
+        document.getElementById("doneTasks").textContent =
+            done.toLocaleString("fa-IR");
+
+        document.getElementById("remainingTasks").textContent =
+            remaining.toLocaleString("fa-IR");
+
+    } catch (error) {
+        console.error("خطا در شمارش وظایف:", error);
+    }
 })();
 </script>
 
