@@ -312,5 +312,32 @@ form.addEventListener("submit", event => {
 
 filterStatus.addEventListener("change", renderTasks);
 filterType.addEventListener("change", renderTasks);
+function addDefaultTasks() {
+    const existingTitles = tasks.map(task => task.title);
+
+    const newTasks = defaultTasks
+        .filter(item => !existingTitles.includes(item[0]))
+        .map((item, index) => ({
+            id: Date.now() + index,
+            title: item[0],
+            description: "وظیفه پیش‌فرض مدیریت داروخانه",
+            type: item[1],
+            priority: "عادی",
+            date: today(),
+            person: "",
+            done: false
+        }));
+
+    tasks.push(...newTasks);
+
+    saveTasks();
+    renderTasks();
+
+    alert(newTasks.length
+        ? "وظایف پیش‌فرض اضافه شدند."
+        : "تمام وظایف پیش‌فرض از قبل وجود دارند.");
+}
+
+addDefaultTasks();
 
 renderTasks();
