@@ -1,4 +1,19 @@
 
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap');
+
+:root {
+    --navy: #101b32;
+    --navy-light: #192944;
+    --blue: #2878c7;
+    --gold: #d6b36a;
+    --gold-light: #f0d99d;
+    --white: #ffffff;
+    --background: #f2f4f8;
+    --text: #26344a;
+    --muted: #8995a8;
+    --border: #e8ebf1;
+}
+
 * {
     margin: 0;
     padding: 0;
@@ -6,9 +21,10 @@
 }
 
 body {
-    font-family: Tahoma, sans-serif;
-    background: #f3f7fc;
-    color: #26364a;
+    font-family: 'Vazirmatn', Tahoma, sans-serif;
+    background: var(--background);
+    color: var(--text);
+    direction: rtl;
 }
 
 .dashboard {
@@ -16,115 +32,134 @@ body {
     min-height: 100vh;
 }
 
-/* منوی کناری */
+/* منوی اصلی */
 .sidebar {
-    width: 260px;
-    background: #ffffff;
-    padding: 25px 18px;
+    width: 270px;
+    flex-shrink: 0;
+    background: linear-gradient(180deg, #101b32, #172944);
+    color: white;
+    padding: 28px 18px;
     display: flex;
     flex-direction: column;
-    box-shadow: 3px 0 20px rgba(30, 80, 130, 0.06);
+    box-shadow: -8px 0 30px rgba(16, 27, 50, 0.12);
 }
 
 .brand {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 13px;
     padding: 5px 8px 30px;
-    border-bottom: 1px solid #edf1f7;
+    border-bottom: 1px solid rgba(255,255,255,.1);
 }
 
 .brand-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 15px;
-    background: #1769aa;
-    color: white;
+    width: 52px;
+    height: 52px;
     display: grid;
     place-items: center;
-    font-size: 25px;
-    font-weight: bold;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #e4c47d, #b38b42);
+    color: #17233b;
+    font-size: 27px;
+    font-weight: 800;
+    box-shadow: 0 5px 18px rgba(214,179,106,.2);
 }
 
 .brand h2 {
-    color: #1769aa;
-    font-size: 21px;
+    color: white;
+    font-size: 22px;
+    font-weight: 800;
 }
 
 .brand small {
-    color: #8493a7;
+    color: #aab8cd;
     font-size: 10px;
 }
 
 nav {
-    margin-top: 25px;
+    margin-top: 30px;
 }
 
 nav a {
-    display: block;
+    display: flex;
+    align-items: center;
     text-decoration: none;
-    color: #64748b;
-    padding: 15px 13px;
-    border-radius: 11px;
-    margin-bottom: 7px;
-    font-size: 14px;
-    transition: 0.2s;
+    color: #b7c2d4;
+    padding: 15px 14px;
+    border-radius: 12px;
+    margin-bottom: 9px;
+    font-size: 13px;
+    transition: .25s ease;
 }
 
-nav a:hover,
+nav a:hover {
+    background: rgba(255,255,255,.08);
+    color: white;
+    transform: translateX(-3px);
+}
+
 nav a.active {
-    background: #eaf3ff;
-    color: #1769aa;
-    font-weight: bold;
+    background: linear-gradient(90deg, #244c78, #315f91);
+    color: white;
+    border-right: 3px solid var(--gold);
+    box-shadow: 0 5px 16px rgba(0,0,0,.12);
+    font-weight: 700;
 }
 
 .sidebar-bottom {
     margin-top: auto;
-    color: #a0aec0;
-    font-size: 11px;
-    padding: 15px 8px;
+    padding: 18px 10px;
+    color: #9eacc1;
+    font-size: 10px;
+    border-top: 1px solid rgba(255,255,255,.1);
 }
 
-/* محتوای اصلی */
+/* فضای اصلی */
 .main-content {
     flex: 1;
-    padding: 30px;
     min-width: 0;
+    padding: 32px;
 }
 
 .topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 28px;
+    margin-bottom: 30px;
 }
 
 .topbar h1 {
-    font-size: 25px;
-    color: #26364a;
+    font-size: 27px;
+    font-weight: 800;
+    color: var(--navy);
 }
 
 .topbar p {
-    color: #8a99ad;
-    font-size: 13px;
+    color: var(--muted);
+    font-size: 12px;
     margin-top: 8px;
 }
 
 .profile {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 15px;
+    box-shadow: 0 5px 20px rgba(30,50,80,.04);
 }
 
 .avatar {
     width: 43px;
     height: 43px;
-    background: #dcecff;
-    color: #1769aa;
-    border-radius: 50%;
     display: grid;
     place-items: center;
-    font-size: 19px;
+    border-radius: 13px;
+    background: #e9eff8;
+    color: #234b79;
+    font-size: 20px;
     font-weight: bold;
 }
 
@@ -134,140 +169,189 @@ nav a.active {
 }
 
 .profile strong {
-    font-size: 13px;
+    font-size: 12px;
+    color: var(--navy);
 }
 
 .profile small {
-    color: #8a99ad;
+    font-size: 10px;
+    color: var(--muted);
     margin-top: 5px;
-    font-size: 11px;
 }
 
-/* بخش خوشامدگویی */
+/* بنر خوشامدگویی */
 .welcome {
-    background: linear-gradient(110deg, #1769aa, #3997d8);
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(110deg, #101b32, #244b78);
     color: white;
-    border-radius: 20px;
-    padding: 28px;
+    border-radius: 22px;
+    padding: 35px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 25px;
-    box-shadow: 0 8px 22px rgba(23, 105, 170, 0.15);
+    margin-bottom: 27px;
+    box-shadow: 0 12px 30px rgba(16,27,50,.16);
+}
+
+.welcome::after {
+    content: "";
+    position: absolute;
+    width: 240px;
+    height: 240px;
+    border: 1px solid rgba(214,179,106,.25);
+    border-radius: 50%;
+    left: -60px;
+    top: -110px;
+    box-shadow: 0 0 0 25px rgba(214,179,106,.04),
+                0 0 0 50px rgba(214,179,106,.03);
 }
 
 .welcome h2 {
-    font-size: 22px;
+    font-size: 23px;
     margin-bottom: 12px;
+    color: var(--gold-light);
 }
 
 .welcome p {
     font-size: 13px;
-    opacity: 0.9;
+    color: #d4ddeb;
 }
 
 .welcome-icon {
-    font-size: 50px;
-    opacity: 0.9;
+    font-size: 55px;
+    color: var(--gold);
+    z-index: 1;
 }
 
 /* کارت‌های آماری */
 .stats {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0,1fr));
     gap: 18px;
-    margin-bottom: 25px;
+    margin-bottom: 27px;
 }
 
 .stat-card {
+    position: relative;
+    overflow: hidden;
     background: white;
+    border: 1px solid var(--border);
+    border-radius: 18px;
     padding: 23px;
-    border-radius: 17px;
-    box-shadow: 0 4px 15px rgba(30, 80, 130, 0.04);
-    border: 1px solid #edf2f8;
+    box-shadow: 0 6px 20px rgba(30,50,80,.04);
+    transition: .25s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 12px 26px rgba(30,50,80,.09);
 }
 
 .stat-card span {
-    font-size: 26px;
+    display: inline-grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    background: #edf3fa;
+    font-size: 24px;
 }
 
 .stat-card p {
-    color: #8998aa;
+    color: var(--muted);
     font-size: 12px;
-    margin: 15px 0 10px;
+    margin: 17px 0 10px;
 }
 
 .stat-card h2 {
-    color: #1769aa;
-    font-size: 25px;
+    color: var(--navy);
+    font-size: 28px;
+    font-weight: 800;
 }
 
-/* پنل‌های داشبورد */
+.stat-card::after {
+    content: "";
+    position: absolute;
+    height: 3px;
+    bottom: 0;
+    right: 0;
+    left: 0;
+    background: linear-gradient(90deg, #d6b36a, #2878c7);
+}
+
+/* پنل‌های مدیریتی */
 .content-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 20px;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 22px;
 }
 
 .panel {
     background: white;
-    min-height: 175px;
-    padding: 23px;
-    border-radius: 17px;
-    border: 1px solid #edf2f8;
-    box-shadow: 0 4px 15px rgba(30, 80, 130, 0.04);
+    min-height: 190px;
+    padding: 25px;
+    border-radius: 19px;
+    border: 1px solid var(--border);
+    box-shadow: 0 6px 20px rgba(30,50,80,.035);
+    transition: .2s ease;
+}
+
+.panel:hover {
+    box-shadow: 0 10px 25px rgba(30,50,80,.07);
 }
 
 .panel h3 {
-    color: #34445a;
+    color: var(--navy);
     font-size: 15px;
+    font-weight: 700;
     padding-bottom: 17px;
-    border-bottom: 1px solid #edf1f7;
+    border-bottom: 1px solid var(--border);
 }
 
 .empty {
-    color: #a0adbd;
+    color: #a3adbd;
     font-size: 12px;
     text-align: center;
-    padding-top: 35px;
+    padding-top: 38px;
 }
 
-/* نمایش در گوشی و تبلت */
-@media (max-width: 1000px) {
+/* واکنش‌گرایی */
+@media (max-width: 1100px) {
     .sidebar {
-        width: 220px;
+        width: 235px;
     }
 
     .stats {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0,1fr));
     }
 }
 
-@media (max-width: 650px) {
+@media (max-width: 700px) {
     .dashboard {
         flex-direction: column;
     }
 
     .sidebar {
         width: 100%;
-        padding: 15px;
+        padding: 17px;
     }
 
     .brand {
-        padding-bottom: 15px;
+        padding-bottom: 17px;
     }
 
     nav {
         display: grid;
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0,1fr));
         gap: 5px;
-        margin-top: 15px;
+        margin-top: 18px;
     }
 
     nav a {
-        margin: 0;
         font-size: 11px;
         padding: 12px 8px;
+        margin: 0;
     }
 
     .sidebar-bottom {
@@ -282,8 +366,16 @@ nav a.active {
         font-size: 19px;
     }
 
+    .profile {
+        padding: 7px;
+    }
+
+    .profile strong {
+        font-size: 10px;
+    }
+
     .welcome {
-        padding: 20px;
+        padding: 24px 18px;
     }
 
     .welcome h2 {
@@ -291,10 +383,20 @@ nav a.active {
     }
 
     .welcome-icon {
-        font-size: 35px;
+        font-size: 38px;
     }
 
     .content-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .stat-card {
+        padding: 17px;
+    }
+}
+
+@media (max-width: 360px) {
+    .stats {
         grid-template-columns: 1fr;
     }
 }
