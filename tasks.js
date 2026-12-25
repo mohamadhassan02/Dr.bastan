@@ -1,5 +1,6 @@
 
 const STORAGE_KEY = "pharmacy_tasks_v1";
+alert("فایل جاوااسکریپت اجرا شد");
 
 const today = () => {
     const d = new Date();
