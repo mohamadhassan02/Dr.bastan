@@ -43,9 +43,15 @@ const defaultTasks = [
 let tasks = [];
 
 try {
-    tasks = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    const saved = localStorage.getItem(STORAGE_KEY);
+    tasks = saved ? JSON.parse(saved) : [];
+    if (!Array.isArray(tasks)) tasks = [];
 } catch {
     tasks = [];
+}
+
+function saveTasks() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
 }
 
 if (!localStorage.getItem(STORAGE_KEY)) {
@@ -60,10 +66,6 @@ if (!localStorage.getItem(STORAGE_KEY)) {
         done: false
     }));
     saveTasks();
-}
-
-function saveTasks() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
 }
 
 const form = document.getElementById("taskForm");
@@ -81,7 +83,9 @@ dateInput.value = today();
 
 function toPersianDate(date) {
     if (!date) return "بدون تاریخ";
+
     const parts = date.split("-").map(Number);
+
     return new Intl.DateTimeFormat("fa-IR", {
         dateStyle: "medium",
         calendar: "persian"
@@ -109,7 +113,8 @@ function renderTasks() {
             (status === "done" && task.done) ||
             (status === "pending" && !task.done);
 
-        const typeMatch = type === "all" || task.type === type;
+        const typeMatch =
+            type === "all" || task.type === type;
 
         return statusMatch && typeMatch;
     });
@@ -127,7 +132,9 @@ function renderTasks() {
         const overdue = !task.done && task.date < today();
 
         const card = document.createElement("div");
-        card.className = "task-card";
+        card.className = "task-card" +
+            (overdue ? " overdue" : "") +
+            (task.done ? " completed" : "");
 
         const heading = document.createElement("div");
         heading.className = "task-heading";
@@ -143,7 +150,8 @@ function renderTasks() {
         heading.append(title, statusText);
 
         const description = document.createElement("p");
-        description.textContent = task.description || "بدون توضیحات";
+        description.textContent =
+            task.description || "بدون توضیحات";
 
         const details = document.createElement("p");
         details.textContent =
@@ -154,7 +162,10 @@ function renderTasks() {
 
         const doneButton = document.createElement("button");
         doneButton.type = "button";
-        doneButton.textContent = task.done ? "بازگرداندن" : "انجام شد";
+        doneButton.textContent = task.done
+            ? "بازگرداندن"
+            : "انجام شد";
+
         doneButton.addEventListener("click", () => {
             task.done = !task.done;
             saveTasks();
@@ -164,11 +175,15 @@ function renderTasks() {
         const editButton = document.createElement("button");
         editButton.type = "button";
         editButton.textContent = "ویرایش";
-        editButton.addEventListener("click", () => editTask(task.id));
+
+        editButton.addEventListener("click", () => {
+            editTask(task.id);
+        });
 
         const deleteButton = document.createElement("button");
         deleteButton.type = "button";
         deleteButton.textContent = "حذف";
+
         deleteButton.addEventListener("click", () => {
             if (confirm("آیا از حذف این وظیفه مطمئن هستید؟")) {
                 tasks = tasks.filter(item => item.id !== task.id);
@@ -178,11 +193,14 @@ function renderTasks() {
         });
 
         actions.append(doneButton, editButton, deleteButton);
+
         card.append(heading, description, details, actions);
+
         taskList.appendChild(card);
     });
 
     updateSummary();
+}
 
 function editTask(id) {
     const task = tasks.find(item => item.id === id);
@@ -196,11 +214,14 @@ function editTask(id) {
         return;
     }
 
-    const newDescription = prompt("توضیحات وظیفه:", task.description || "");
+    const newDescription = prompt(
+        "توضیحات وظیفه:",
+        task.description || ""
+    );
     if (newDescription === null) return;
 
     const newType = prompt(
-        "نوع وظیفه را وارد کنید: روزانه، هفتگی، ماهانه، یک‌بار",
+        "نوع وظیفه: روزانه، هفتگی، ماهانه، یک‌بار",
         task.type
     );
     if (newType === null) return;
@@ -211,7 +232,7 @@ function editTask(id) {
     }
 
     const newPriority = prompt(
-        "اولویت را وارد کنید: عادی، مهم، فوری",
+        "اولویت: عادی، مهم، فوری",
         task.priority
     );
     if (newPriority === null) return;
@@ -221,16 +242,31 @@ function editTask(id) {
         return;
     }
 
-    const newDate = prompt("تاریخ انجام به فرمت میلادی YYYY-MM-DD:", task.date);
+    const newDate = prompt(
+        "تاریخ انجام با فرمت میلادی YYYY-MM-DD:",
+        task.date
+    );
     if (newDate === null) return;
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate.trim()) ||
-        Number.isNaN(Date.parse(newDate.trim()))) {
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+    if (!datePattern.test(newDate.trim())) {
         alert("فرمت تاریخ صحیح نیست.");
         return;
     }
 
-    const newPerson = prompt("مسئول انجام:", task.person || "");
+    const parsedDate = new Date(newDate.trim() + "T00:00:00");
+
+    if (Number.isNaN(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== newDate.trim()) {
+        alert("تاریخ واردشده معتبر نیست.");
+        return;
+    }
+
+    const newPerson = prompt(
+        "مسئول انجام:",
+        task.person || ""
+    );
     if (newPerson === null) return;
 
     task.title = newTitle.trim();
@@ -246,12 +282,15 @@ function editTask(id) {
     alert("وظیفه با موفقیت ویرایش شد.");
 }
 
-
 form.addEventListener("submit", event => {
     event.preventDefault();
 
     const title = titleInput.value.trim();
-    if (!title) return;
+
+    if (!title) {
+        alert("لطفاً عنوان وظیفه را وارد کنید.");
+        return;
+    }
 
     tasks.unshift({
         id: Date.now(),
@@ -267,6 +306,7 @@ form.addEventListener("submit", event => {
     saveTasks();
     form.reset();
     dateInput.value = today();
+
     renderTasks();
 });
 
