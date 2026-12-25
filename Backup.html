@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101b32">
+    <title>پشتیبان‌گیری اطلاعات</title>
+    <link rel="stylesheet" href="dashboard.css">
+
+    <style>
+        .backup-container {
+            max-width: 850px;
+            margin: 35px auto;
+        }
+
+        .backup-panel {
+            background: white;
+            padding: 28px;
+            border-radius: 18px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 25px rgba(0,0,0,.06);
+        }
+
+        .backup-panel h2 {
+            color: #17243d;
+            margin-top: 0;
+        }
+
+        .backup-panel p {
+            color: #68758a;
+            line-height: 2;
+        }
+
+        .backup-btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            background: #c49a45;
+            color: white;
+            font-family: inherit;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+
+        .backup-btn:hover {
+            background: #a77c2e;
+        }
+
+        .restore-btn {
+            background: #172c4d;
+        }
+
+        .restore-btn:hover {
+            background: #263f66;
+        }
+
+        .file-input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 15px;
+            border: 1px dashed #c49a45;
+            border-radius: 10px;
+            margin-top: 15px;
+            font-family: inherit;
+        }
+
+        .message {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 9px;
+            display: none;
+            line-height: 1.8;
+        }
+
+        .success {
+            display: block;
+            color: #176b3a;
+            background: #e8f7ed;
+        }
+
+        .error {
+            display: block;
+            color: #a52c2c;
+            background: #fdecec;
+        }
+
+        .warning {
+            background: #fff6df;
+            color: #805d13;
+            padding: 15px;
+            border-radius: 10px;
+            line-height: 2;
+            margin-top: 20px;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-top: 15px;
+            color: #c49a45;
+            text-decoration: none;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="dashboard">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">م</div>
+            <div>
+                <h2>مدیریت</h2>
+                <small>سامانه مدیریت داروخانه</small>
+            </div>
+        </div>
+
+        <nav>
+            <a href="dashboard.html">🏠 داشبورد</a>
+            <a href="tasks.html">📋 وظایف من</a>
+            <a href="employees.html">👥 مدیریت کارکنان</a>
+            <a href="expiry.html">💊 انقضای داروها</a>
+            <a href="orders.html">📦 کسری و سفارش دارو</a>
+            <a href="notes.html">📝 دفترچه یادداشت</a>
+            <a href="Settings.html">⚙️ تنظیمات</a>
+            <a class="active" href="Backup.html">💾 پشتیبان‌گیری</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <span>نسخه اولیه نرم‌افزار</span>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h1>پشتیبان‌گیری اطلاعات</h1>
+                <p>ذخیره و بازیابی اطلاعات داروخانه</p>
+            </div>
+        </header>
+
+        <section class="backup-container">
+
+            <div class="backup-panel">
+                <h2>💾 تهیه نسخه پشتیبان</h2>
+
+                <p>
+                    با انتخاب این گزینه، اطلاعات ثبت‌شده در برنامه
+                    در قالب یک فایل JSON ذخیره می‌شوند.
+                </p>
+
+                <button class="backup-btn" id="backupBtn">
+                    دریافت فایل پشتیبان
+                </button>
+
+                <div id="backupMessage" class="message"></div>
+            </div>
+
+            <div class="backup-panel">
+                <h2>📂 بازیابی اطلاعات</h2>
+
+                <p>
+                    فایل پشتیبانی را که قبلاً دریافت کرده‌اید
+                    انتخاب کنید تا اطلاعات آن بازیابی شود.
+                </p>
+
+                <input
+                    type="file"
+                    id="restoreFile"
+                    class="file-input"
+                    accept=".json,application/json"
+                >
+
+                <button class="backup-btn restore-btn" id="restoreBtn">
+                    بازیابی اطلاعات
+                </button>
+
+                <div id="restoreMessage" class="message"></div>
+
+                <div class="warning">
+                    ⚠️ بازیابی اطلاعات، اطلاعات فعلی این برنامه
+                    را با اطلاعات فایل پشتیبان جایگزین می‌کند.
+                    قبل از بازیابی، حتماً یک نسخه پشتیبان جدید بگیرید.
+                </div>
+            </div>
+
+            <a href="dashboard.html" class="back-link">
+                ← بازگشت به داشبورد
+            </a>
+
+        </section>
+
+    </main>
+</div>
+
+<script>
+(function () {
+
+    const STORAGE_KEYS = [
+        "pharmacy_profile_v1",
+        "pharmacy_tasks_v1",
+        "pharmacy_employees_v1",
+        "pharmacy_orders_v1",
+        "pharmacy_expiry_v1",
+        "pharmacy_notes_v1"
+    ];
+
+    const backupBtn = document.getElementById("backupBtn");
+    const restoreBtn = document.getElementById("restoreBtn");
+    const restoreFile = document.getElementById("restoreFile");
+
+    const backupMessage = document.getElementById("backupMessage");
+    const restoreMessage = document.getElementById("restoreMessage");
+
+    function showMessage(element, text, type) {
+        element.textContent = text;
+        element.className = "message " + type;
+    }
+
+    // تهیه نسخه پشتیبان
+    backupBtn.addEventListener("click", function () {
+
+        try {
+
+            const backupData = {
+                application: "Dr.bastan",
+                version: 1,
+                backupDate: new Date().toISOString(),
+                data: {}
+            };
+
+            STORAGE_KEYS.forEach(function (key) {
+
+                const value = localStorage.getItem(key);
+
+                backupData.data[key] =
+                    value === null ? null : JSON.parse(value);
+
+            });
+
+            const json = JSON.stringify(backupData, null, 2);
+
+            const blob = new Blob(
+                [json],
+                { type: "application/json;charset=utf-8" }
+            );
+
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement("a");
+
+            const date = new Date().toISOString()
+                .slice(0, 10);
+
+            link.href = url;
+            link.download = "pharmacy-backup-" + date + ".json";
+
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+
+            URL.revokeObjectURL(url);
+
+            showMessage(
+                backupMessage,
+                "نسخه پشتیبان با موفقیت آماده شد.",
+                "success"
+            );
+
+        } catch (error) {
+
+            console.error(error);
+
+            showMessage(
+                backupMessage,
+                "خطا در تهیه نسخه پشتیبان.",
+                "error"
+            );
+
+        }
+
+    });
+
+    // بررسی فایل پشتیبان
+    function validateBackup(backup) {
+
+        if (
+            !backup ||
+            backup.application !== "Dr.bastan" ||
+            !backup.data ||
+            typeof backup.data !== "object" ||
+            Array.isArray(backup.data)
+        ) {
+            throw new Error("فایل پشتیبان معتبر نیست.");
+        }
+
+        STORAGE_KEYS.forEach(function (key) {
+
+            if (
+                !Object.prototype.hasOwnProperty.call(
+                    backup.data, key
+                )
+            ) {
+                throw new Error(
+                    "اطلاعات فایل ناقص است: " + key
+                );
+            }
+
+            const value = backup.data[key];
+
+            if (value !== null) {
+
+                if (key === "pharmacy_profile_v1") {
+
+                    if (
+                        typeof value !== "object" ||
+                        Array.isArray(value)
+                    ) {
+                        throw new Error("اطلاعات مدیر معتبر نیست.");
+                    }
+
+                } else if (!Array.isArray(value)) {
+
+                    throw new Error(
+                        "ساختار اطلاعات یکی از بخش‌ها معتبر نیست."
+                    );
+
+                }
+
+            }
+
+        });
+
+    }
+
+    // بازیابی اطلاعات
+    restoreBtn.addEventListener("click", async function () {
+
+        const file = restoreFile.files[0];
+
+        if (!file) {
+            showMessage(
+                restoreMessage,
+                "لطفاً ابتدا فایل پشتیبان را انتخاب کنید.",
+                "error"
+            );
+            return;
+        }
+
+        if (file.size > 10 * 1024 * 1024) {
+            showMessage(
+                restoreMessage,
+                "حجم فایل بیشتر از حد مجاز است.",
+                "error"
+            );
+            return;
+        }
+
+        if (!confirm(
+            "اطلاعات فعلی جایگزین می‌شوند. آیا مطمئن هستید؟"
+        )) {
+            return;
+        }
+
+        try {
+
+            const text = await file.text();
+            const backup = JSON.parse(text);
+
+            validateBackup(backup);
+
+            // تهیه نسخه موقت از اطلاعات فعلی
+            const oldData = {};
+
+            STORAGE_KEYS.forEach(function (key) {
+                oldData[key] = localStorage.getItem(key);
+            });
+
+            try {
+
+                STORAGE_KEYS.forEach(function (key) {
+
+                    const value = backup.data[key];
+
+                    if (value === null) {
+                        localStorage.removeItem(key);
+                    } else {
+                        localStorage.setItem(
+                            key,
+                            JSON.stringify(value)
+                        );
+                    }
+
+                });
+
+            } catch (error) {
+
+                // بازگرداندن اطلاعات قبلی در صورت خطا
+                STORAGE_KEYS.forEach(function (key) {
+
+                    if (oldData[key] === null) {
+                        localStorage.removeItem(key);
+                    } else {
+                        localStorage.setItem(key, oldData[key]);
+                    }
+
+                });
+
+                throw error;
+            }
+
+            showMessage(
+                restoreMessage,
+                "اطلاعات با موفقیت بازیابی شد. صفحه در حال بارگذاری مجدد است.",
+                "success"
+            );
+
+            setTimeout(function () {
+                window.location.href = "dashboard.html";
+            }, 1800);
+
+        } catch (error) {
+
+            console.error(error);
+
+            showMessage(
+                restoreMessage,
+                error.message || "بازیابی اطلاعات ناموفق بود.",
+                "error"
+            );
+
+        }
+
+    });
+
+})();
+</script>
+
+</body>
+</html>
