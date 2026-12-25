@@ -8,7 +8,7 @@
 
 <link rel="stylesheet" href="dashboard.css">
 
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 
 <style>
 .export-container {
@@ -125,10 +125,6 @@
     th {
         background: #eee !important;
     }
-
-    h1, h2 {
-        color: #111;
-    }
 }
 </style>
 </head>
@@ -176,10 +172,9 @@
 
     <div class="export-panel">
         <h2>📊 خروجی Excel</h2>
-
         <p>
-            اطلاعات بخش‌های مختلف داروخانه را در یک فایل
-            Excel با چند برگه جداگانه دریافت کنید.
+            اطلاعات کارکنان، وظایف، سفارش‌ها، انقضای داروها
+            و یادداشت‌ها را در یک فایل Excel دریافت کنید.
         </p>
 
         <button class="export-btn excel-btn" id="excelBtn">
@@ -191,10 +186,8 @@
 
     <div class="export-panel">
         <h2>📄 خروجی PDF</h2>
-
         <p>
-            گزارش اطلاعات داروخانه را به شکل جدول آماده چاپ
-            دریافت کنید. در پنجره چاپ، گزینه Save as PDF را انتخاب کنید.
+            گزارش اطلاعات داروخانه را آماده چاپ یا ذخیره به صورت PDF کنید.
         </p>
 
         <button class="export-btn pdf-btn" id="pdfBtn">
@@ -219,26 +212,11 @@
 (function () {
 
     const sections = [
-        {
-            name: "کارکنان",
-            key: "pharmacy_employees_v1"
-        },
-        {
-            name: "وظایف",
-            key: "pharmacy_tasks_v1"
-        },
-        {
-            name: "سفارش دارو",
-            key: "pharmacy_orders_v1"
-        },
-        {
-            name: "انقضای داروها",
-            key: "pharmacy_expiry_v1"
-        },
-        {
-            name: "یادداشت‌ها",
-            key: "pharmacy_notes_v1"
-        }
+        { name: "کارکنان", key: "pharmacy_employees_v1" },
+        { name: "وظایف", key: "pharmacy_tasks_v1" },
+        { name: "سفارش دارو", key: "pharmacy_orders_v1" },
+        { name: "انقضای داروها", key: "pharmacy_expiry_v1" },
+        { name: "یادداشت‌ها", key: "pharmacy_notes_v1" }
     ];
 
     const labels = {
@@ -278,7 +256,7 @@
             return Array.isArray(value) ? value : [];
 
         } catch (error) {
-            return [];
+            return key === "pharmacy_profile_v1" ? {} : [];
         }
     }
 
@@ -319,9 +297,8 @@
         element.className = "message " + type;
     }
 
-    function getPharmacyName() {
-        const profile = readData("pharmacy_profile_v1");
-        return profile.pharmacyName || "داروخانه";
+    function getProfile() {
+        return readData("pharmacy_profile_v1");
     }
 
     // خروجی Excel
@@ -332,7 +309,7 @@
 
             if (typeof XLSX === "undefined") {
                 throw new Error(
-                    "کتابخانه Excel بارگذاری نشده است. اینترنت را بررسی کنید."
+                    "کتابخانه Excel بارگذاری نشده است. اینترنت یا اتصال به سایت کتابخانه را بررسی کنید."
                 );
             }
 
@@ -348,15 +325,6 @@
                         ["اطلاعاتی ثبت نشده است"]
                     ]);
 
-                worksheet["!cols"] = [
-                    { wch: 22 },
-                    { wch: 25 },
-                    { wch: 25 },
-                    { wch: 18 },
-                    { wch: 18 },
-                    { wch: 18 }
-                ];
-
                 XLSX.utils.book_append_sheet(
                     workbook,
                     worksheet,
@@ -365,17 +333,14 @@
 
             });
 
-            const profile = readData("pharmacy_profile_v1");
+            const profile = getProfile();
 
-            const profileRows = [
+            const profileSheet = XLSX.utils.json_to_sheet([
                 {
                     "نام داروخانه": profile.pharmacyName || "",
                     "نام مدیر": profile.managerName || ""
                 }
-            ];
-
-            const profileSheet =
-                XLSX.utils.json_to_sheet(profileRows);
+            ]);
 
             XLSX.utils.book_append_sheet(
                 workbook,
@@ -392,7 +357,7 @@
 
             showMessage(
                 "excelMessage",
-                "فایل Excel با موفقیت آماده شد.",
+                "فایل Excel با موفقیت ساخته شد.",
                 "success"
             );
 
@@ -410,13 +375,14 @@
 
     });
 
-    // ساخت گزارش PDF از طریق چاپ مرورگر
+    // خروجی PDF از طریق چاپ مرورگر
     document.getElementById("pdfBtn")
         .addEventListener("click", function () {
 
         try {
 
-            const profile = readData("pharmacy_profile_v1");
+            const profile = getProfile();
+
             const pharmacyName =
                 profile.pharmacyName || "داروخانه";
 
