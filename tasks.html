@@ -1,0 +1,122 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مدیریت وظایف</title>
+    <link rel="stylesheet" href="tasks.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div>
+        <h1>مدیریت وظایف</h1>
+        <p>برنامه‌ریزی و پیگیری کارهای داروخانه</p>
+    </div>
+    <a href="dashboard.html" class="back">بازگشت به داشبورد</a>
+</header>
+
+<main class="container">
+
+    <section class="welcome">
+        <h2>برنامه امروز شما 👋</h2>
+        <p>کارهایت را ثبت کن و با نظم بیشتری پیش برو.</p>
+    </section>
+
+    <section class="summary">
+        <div class="summary-card">
+            <span>📋</span>
+            <p>کل وظایف</p>
+            <strong id="total">۰</strong>
+        </div>
+        <div class="summary-card">
+            <span>✅</span>
+            <p>انجام‌شده</p>
+            <strong id="done">۰</strong>
+        </div>
+        <div class="summary-card">
+            <span>⏳</span>
+            <p>باقی‌مانده</p>
+            <strong id="remaining">۰</strong>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>➕ ثبت وظیفه جدید</h2>
+
+        <form id="taskForm">
+
+            <label for="taskTitle">عنوان وظیفه</label>
+            <input id="taskTitle" type="text"
+                   placeholder="مثلاً بررسی سفارش دارو" required>
+
+            <label for="taskDescription">توضیحات</label>
+            <textarea id="taskDescription"
+                      placeholder="توضیحات وظیفه را وارد کنید"></textarea>
+
+            <div class="form-grid">
+                <div>
+                    <label for="taskType">نوع وظیفه</label>
+                    <select id="taskType">
+                        <option value="روزانه">روزانه</option>
+                        <option value="هفتگی">هفتگی</option>
+                        <option value="ماهانه">ماهانه</option>
+                        <option value="یک‌بار">یک‌بار</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="taskPriority">اولویت</label>
+                    <select id="taskPriority">
+                        <option value="عادی">عادی</option>
+                        <option value="مهم">مهم</option>
+                        <option value="فوری">فوری</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="taskDate">تاریخ انجام</label>
+                    <input id="taskDate" type="date" required>
+                </div>
+
+                <div>
+                    <label for="taskPerson">مسئول انجام</label>
+                    <input id="taskPerson" type="text"
+                           placeholder="نام کارمند">
+                </div>
+            </div>
+
+            <button type="submit">ثبت وظیفه</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>📌 فهرست وظایف</h2>
+
+        <div class="filters">
+            <select id="filterStatus">
+                <option value="all">همه وظایف</option>
+                <option value="pending">انجام‌نشده</option>
+                <option value="done">انجام‌شده</option>
+            </select>
+
+            <select id="filterType">
+                <option value="all">همه دوره‌ها</option>
+                <option value="روزانه">روزانه</option>
+                <option value="هفتگی">هفتگی</option>
+                <option value="ماهانه">ماهانه</option>
+                <option value="یک‌بار">یک‌بار</option>
+            </select>
+        </div>
+
+        <div id="taskList">
+            <p class="empty">هنوز وظیفه‌ای ثبت نشده است.</p>
+        </div>
+    </section>
+
+</main>
+
+<script src="tasks.js"></script>
+</body>
+</html>
