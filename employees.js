@@ -1,14 +1,7 @@
+
 const EMPLOYEE_KEY = "pharmacy_employees_v1";
 
 let employees = [];
-
-try {
-    const saved = localStorage.getItem(EMPLOYEE_KEY);
-    employees = saved ? JSON.parse(saved) : [];
-    if (!Array.isArray(employees)) employees = [];
-} catch {
-    employees = [];
-}
 
 const form = document.getElementById("employeeForm");
 const nameInput = document.getElementById("employeeName");
@@ -19,9 +12,17 @@ const searchInput = document.getElementById("employeeSearch");
 const employeeList = document.getElementById("employeeList");
 const employeeTotal = document.getElementById("employeeTotal");
 
-function saveEmployees() {
-    localStorage.setItem(EMPLOYEE_KEY, JSON.stringify(employees));
+const config = window.ARIANET_CONFIG;
+
+if (!config?.url || !config?.anonKey || !window.supabase) {
+    alert("تنظیمات اتصال آریانت کامل نیست.");
+    throw new Error("Arianet configuration missing");
 }
+
+const db = window.supabase.createClient(
+    config.url,
+    config.anonKey
+);
 
 function normalizeText(value) {
     return String(value || "")
@@ -30,21 +31,28 @@ function normalizeText(value) {
         .replace(/ك/g, "ک");
 }
 
+function saveEmployees() {
+    localStorage.setItem(EMPLOYEE_KEY, JSON.stringify(employees));
+}
+
 function renderEmployees() {
-    const searchTerm = normalizeText(searchInput.value.trim());
+    const term = normalizeText(searchInput.value.trim());
 
     const filtered = employees.filter(employee =>
-        normalizeText(employee.name).includes(searchTerm) ||
-        normalizeText(employee.role).includes(searchTerm) ||
-        normalizeText(employee.phone).includes(searchTerm)
+        normalizeText(employee.name).includes(term) ||
+        normalizeText(employee.role).includes(term) ||
+        normalizeText(employee.phone).includes(term) ||
+        normalizeText(employee.username).includes(term)
     );
 
-    employeeTotal.textContent = employees.length.toLocaleString("fa-IR");
+    employeeTotal.textContent =
+        employees.length.toLocaleString("fa-IR");
+
     employeeList.innerHTML = "";
 
-    if (filtered.length === 0) {
-        employeeList.innerHTML =
-            '<p class="empty">کارمندی برای نمایش وجود ندارد.</p>';
+    if (!filtered.length) {
+        employeeList.textContent =
+            "کارمندی برای نمایش وجود ندارد.";
         return;
     }
 
@@ -59,14 +67,15 @@ function renderEmployees() {
         title.textContent = employee.name;
 
         const role = document.createElement("span");
-        role.textContent = employee.role;
+        role.textContent = employee.role || "سایر";
 
         heading.append(title, role);
 
         const details = document.createElement("p");
         details.textContent =
-            "شیفت: " + employee.shift +
-            " | شماره تماس: " + (employee.phone || "ثبت نشده");
+            "نام کاربری: " + (employee.username || "ثبت نشده") +
+            " | شیفت: " + (employee.shift || "چرخشی") +
+            " | تماس: " + (employee.phone || "ثبت نشده");
 
         const actions = document.createElement("div");
         actions.className = "task-actions";
@@ -74,24 +83,12 @@ function renderEmployees() {
         const editButton = document.createElement("button");
         editButton.type = "button";
         editButton.textContent = "ویرایش";
-
-        editButton.addEventListener("click", () => {
-            editEmployee(employee.id);
-        });
+        editButton.onclick = () => editEmployee(employee);
 
         const deleteButton = document.createElement("button");
         deleteButton.type = "button";
         deleteButton.textContent = "حذف";
-
-        deleteButton.addEventListener("click", () => {
-            if (confirm("آیا از حذف این کارمند مطمئن هستید؟")) {
-                employees = employees.filter(
-                    item => item.id !== employee.id
-                );
-                saveEmployees();
-                renderEmployees();
-            }
-        });
+        deleteButton.onclick = () => deleteEmployee(employee);
 
         actions.append(editButton, deleteButton);
         card.append(heading, details, actions);
@@ -99,75 +96,138 @@ function renderEmployees() {
     });
 }
 
-function editEmployee(id) {
-    const employee = employees.find(item => item.id === id);
-    if (!employee) return;
+async function loadEmployees() {
+    const { data: sessionData, error: sessionError } =
+        await db.auth.getSession();
 
-    const newName = prompt("نام و نام خانوادگی:", employee.name);
-    if (newName === null) return;
-
-    if (!newName.trim()) {
-        alert("نام کارمند نمی‌تواند خالی باشد.");
+    if (sessionError || !sessionData.session) {
+        alert("ابتدا باید وارد حساب مدیر شوید.");
         return;
     }
 
-    const newRole = prompt(
-        "سمت کارمند:",
-        employee.role
-    );
-    if (newRole === null) return;
+    const { data, error } = await db
+        .from("pharmacy_employees")
+        .select("*")
+        .order("id", { ascending: false });
 
-    const newShift = prompt(
-        "شیفت کاری (صبح، عصر، شب، چرخشی):",
-        employee.shift
-    );
-    if (newShift === null) return;
-
-    if (!["صبح", "عصر", "شب", "چرخشی"].includes(newShift.trim())) {
-        alert("شیفت واردشده معتبر نیست.");
+    if (error) {
+        console.error(error);
+        alert("دریافت فهرست کارکنان ناموفق بود.");
         return;
     }
 
-    const newPhone = prompt(
-        "شماره تماس:",
-        employee.phone
-    );
-    if (newPhone === null) return;
-
-    employee.name = newName.trim();
-    employee.role = newRole.trim() || "سایر";
-    employee.shift = newShift.trim();
-    employee.phone = newPhone.trim();
-
-    saveEmployees();
+    employees = data || [];
     renderEmployees();
-
-    alert("اطلاعات کارمند ویرایش شد.");
 }
 
-form.addEventListener("submit", event => {
+async function createEmployee(event) {
     event.preventDefault();
 
     const name = nameInput.value.trim();
+    const username = prompt("نام کاربری کارمند را وارد کنید:");
+    if (username === null) return;
 
-    if (!name) {
-        alert("نام کارمند را وارد کن.");
+    const password = prompt("رمز عبور کارمند را وارد کنید:");
+    if (password === null) return;
+
+    if (!name || !username.trim() || password.length < 6) {
+        alert("نام، نام کاربری و رمز حداقل ۶ کاراکتری لازم است.");
         return;
     }
 
-    employees.unshift({
-        id: Date.now(),
-        name,
-        role: roleInput.value,
-        shift: shiftInput.value,
-        phone: phoneInput.value.trim()
-    });
+    const { data: sessionData } = await db.auth.getSession();
 
-    saveEmployees();
+    if (!sessionData.session) {
+        alert("ابتدا وارد حساب مدیر شوید.");
+        return;
+    }
+
+    const response = await fetch(
+        config.url + "/functions/v1/create-employee-account",
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "apikey": config.anonKey,
+                "Authorization":
+                    "Bearer " + sessionData.session.access_token
+            },
+            body: JSON.stringify({
+                name,
+                username: username.trim().toLowerCase(),
+                password,
+                role: roleInput.value,
+                shift: shiftInput.value,
+                phone: phoneInput.value.trim()
+            })
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        console.error(result);
+        alert(result.error || "ساخت حساب کارمند ناموفق بود.");
+        return;
+    }
+
+    alert("حساب کارمند با موفقیت ساخته شد.");
+
     form.reset();
-    renderEmployees();
-});
+    await loadEmployees();
+}
 
+async function editEmployee(employee) {
+    const name = prompt("نام کارمند:", employee.name);
+    if (name === null) return;
+
+    const role = prompt("سمت:", employee.role);
+    if (role === null) return;
+
+    const shift = prompt("شیفت:", employee.shift);
+    if (shift === null) return;
+
+    const phone = prompt("شماره تماس:", employee.phone || "");
+    if (phone === null) return;
+
+    const { error } = await db
+        .from("pharmacy_employees")
+        .update({
+            name: name.trim(),
+            role: role.trim(),
+            shift: shift.trim(),
+            phone: phone.trim()
+        })
+        .eq("id", employee.id);
+
+    if (error) {
+        console.error(error);
+        alert("ویرایش انجام نشد.");
+        return;
+    }
+
+    await loadEmployees();
+}
+
+async function deleteEmployee(employee) {
+    if (!confirm("آیا از حذف این کارمند مطمئن هستید؟")) return;
+
+    // حذف فقط رکورد کارمند؛ حساب Auth حذف نمی‌شود.
+    const { error } = await db
+        .from("pharmacy_employees")
+        .delete()
+        .eq("id", employee.id);
+
+    if (error) {
+        console.error(error);
+        alert("حذف کارمند انجام نشد.");
+        return;
+    }
+
+    await loadEmployees();
+}
+
+form.addEventListener("submit", createEmployee);
 searchInput.addEventListener("input", renderEmployees);
 
-renderEmployees();
+loadEmployees();
