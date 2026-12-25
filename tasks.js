@@ -1,0 +1,226 @@
+
+const STORAGE_KEY = "pharmacy_tasks_v1";
+
+const today = () => {
+    const d = new Date();
+    const offset = d.getTimezoneOffset();
+    return new Date(d.getTime() - offset * 60000)
+        .toISOString().slice(0, 10);
+};
+
+const defaultTasks = [
+    ["بررسی حضور و غیاب کارکنان", "روزانه"],
+    ["بررسی برنامه شیفت‌های ۲۴ ساعته", "روزانه"],
+    ["دریافت گزارش تحویل شیفت قبل", "روزانه"],
+    ["بررسی کمبودهای اعلام‌شده توسط کارکنان", "روزانه"],
+    ["بررسی داروهای نزدیک به تاریخ انقضا", "روزانه"],
+    ["بررسی نظافت و نظم داروخانه", "روزانه"],
+    ["بررسی وضعیت صندوق و مغایرت‌های احتمالی", "روزانه"],
+    ["پیگیری نسخه‌ها و مشکلات بیمه", "روزانه"],
+    ["بررسی وظایف انجام‌نشده کارکنان", "روزانه"],
+    ["برنامه‌ریزی کارهای روز بعد", "روزانه"],
+
+    ["بررسی عملکرد و نظم کارکنان", "هفتگی"],
+    ["بررسی و تنظیم برنامه شیفت هفته آینده", "هفتگی"],
+    ["پیگیری سفارش‌های تأمین دارو", "هفتگی"],
+    ["بازرسی یخچال‌های دارویی و تجهیزات", "هفتگی"],
+    ["بررسی نظافت عمیق و بهداشت داروخانه", "هفتگی"],
+    ["برگزاری جلسه کوتاه با کارکنان", "هفتگی"],
+    ["بررسی شکایت‌ها و پیشنهادهای مشتریان", "هفتگی"],
+    ["پیگیری وظایف هفتگی عقب‌افتاده", "هفتگی"],
+
+    ["بررسی ساعت کاری و حقوق کارکنان", "ماهانه"],
+    ["بررسی اضافه‌کاری و مرخصی‌ها", "ماهانه"],
+    ["بررسی هزینه‌ها و درآمدهای ثبت‌شده", "ماهانه"],
+    ["پیگیری داروهای تاریخ‌گذشته و تعیین تکلیف آن‌ها", "ماهانه"],
+    ["ارزیابی عملکرد تأمین‌کنندگان", "ماهانه"],
+    ["بررسی وضعیت تجهیزات و تاریخ سرویس آن‌ها", "ماهانه"],
+    ["بررسی مجوزها و تعهدات اداری داروخانه", "ماهانه"],
+    ["تنظیم برنامه ماه آینده", "ماهانه"],
+    ["ارزیابی کلی عملکرد داروخانه", "ماهانه"]
+];
+
+let tasks = [];
+
+try {
+    tasks = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+} catch {
+    tasks = [];
+}
+
+if (!localStorage.getItem(STORAGE_KEY)) {
+    tasks = defaultTasks.map((item, index) => ({
+        id: Date.now() + index,
+        title: item[0],
+        description: "وظیفه پیش‌فرض مدیریت داروخانه",
+        type: item[1],
+        priority: "عادی",
+        date: today(),
+        person: "",
+        done: false
+    }));
+    saveTasks();
+}
+
+function saveTasks() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+}
+
+const form = document.getElementById("taskForm");
+const titleInput = document.getElementById("taskTitle");
+const descriptionInput = document.getElementById("taskDescription");
+const typeInput = document.getElementById("taskType");
+const priorityInput = document.getElementById("taskPriority");
+const dateInput = document.getElementById("taskDate");
+const personInput = document.getElementById("taskPerson");
+const taskList = document.getElementById("taskList");
+const filterStatus = document.getElementById("filterStatus");
+const filterType = document.getElementById("filterType");
+
+dateInput.value = today();
+
+function toPersianDate(date) {
+    if (!date) return "بدون تاریخ";
+    const parts = date.split("-").map(Number);
+    return new Intl.DateTimeFormat("fa-IR", {
+        dateStyle: "medium",
+        calendar: "persian"
+    }).format(new Date(parts[0], parts[1] - 1, parts[2]));
+}
+
+function updateSummary() {
+    document.getElementById("total").textContent =
+        tasks.length.toLocaleString("fa-IR");
+
+    document.getElementById("done").textContent =
+        tasks.filter(task => task.done).length.toLocaleString("fa-IR");
+
+    document.getElementById("remaining").textContent =
+        tasks.filter(task => !task.done).length.toLocaleString("fa-IR");
+}
+
+function renderTasks() {
+    const status = filterStatus.value;
+    const type = filterType.value;
+
+    const filtered = tasks.filter(task => {
+        const statusMatch =
+            status === "all" ||
+            (status === "done" && task.done) ||
+            (status === "pending" && !task.done);
+
+        const typeMatch = type === "all" || task.type === type;
+
+        return statusMatch && typeMatch;
+    });
+
+    taskList.innerHTML = "";
+
+    if (filtered.length === 0) {
+        taskList.innerHTML =
+            '<p class="empty">وظیفه‌ای برای نمایش وجود ندارد.</p>';
+        updateSummary();
+        return;
+    }
+
+    filtered.forEach(task => {
+        const overdue = !task.done && task.date < today();
+
+        const card = document.createElement("div");
+        card.className = "task-card";
+
+        const heading = document.createElement("div");
+        heading.className = "task-heading";
+
+        const title = document.createElement("h3");
+        title.textContent = task.title;
+
+        const statusText = document.createElement("span");
+        statusText.textContent = task.done
+            ? "انجام‌شده"
+            : overdue ? "عقب‌افتاده" : "در انتظار";
+
+        heading.append(title, statusText);
+
+        const description = document.createElement("p");
+        description.textContent = task.description || "بدون توضیحات";
+
+        const details = document.createElement("p");
+        details.textContent =
+            `دوره: ${task.type} | اولویت: ${task.priority} | تاریخ: ${toPersianDate(task.date)} | مسئول: ${task.person || "تعیین نشده"}`;
+
+        const actions = document.createElement("div");
+        actions.className = "task-actions";
+
+        const doneButton = document.createElement("button");
+        doneButton.type = "button";
+        doneButton.textContent = task.done ? "بازگرداندن" : "انجام شد";
+        doneButton.addEventListener("click", () => {
+            task.done = !task.done;
+            saveTasks();
+            renderTasks();
+        });
+
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.textContent = "ویرایش";
+        editButton.addEventListener("click", () => editTask(task.id));
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.textContent = "حذف";
+        deleteButton.addEventListener("click", () => {
+            if (confirm("آیا از حذف این وظیفه مطمئن هستید؟")) {
+                tasks = tasks.filter(item => item.id !== task.id);
+                saveTasks();
+                renderTasks();
+            }
+        });
+
+        actions.append(doneButton, editButton, deleteButton);
+        card.append(heading, description, details, actions);
+        taskList.appendChild(card);
+    });
+
+    updateSummary();
+}
+
+function editTask(id) {
+    const task = tasks.find(item => item.id === id);
+    if (!task) return;
+
+    const newTitle = prompt("عنوان جدید وظیفه:", task.title);
+    if (newTitle === null || !newTitle.trim()) return;
+
+    task.title = newTitle.trim();
+    saveTasks();
+    renderTasks();
+}
+
+form.addEventListener("submit", event => {
+    event.preventDefault();
+
+    const title = titleInput.value.trim();
+    if (!title) return;
+
+    tasks.unshift({
+        id: Date.now(),
+        title,
+        description: descriptionInput.value.trim(),
+        type: typeInput.value,
+        priority: priorityInput.value,
+        date: dateInput.value,
+        person: personInput.value.trim(),
+        done: false
+    });
+
+    saveTasks();
+    form.reset();
+    dateInput.value = today();
+    renderTasks();
+});
+
+filterStatus.addEventListener("change", renderTasks);
+filterType.addEventListener("change", renderTasks);
+
+renderTasks();
