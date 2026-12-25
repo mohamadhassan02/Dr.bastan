@@ -1,5 +1,5 @@
+
 window.ARIANET_CONFIG = {
     url: "https://a4igcvsgy0i47oxreurz.baas.arianet.app",
-    anonKey: "eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfNDNiNTI3ZjRiZjg2NzdjYSIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTM1NzI4MTAsImlhdCI6MTc5ODIxMjgxMCwiaXNzIjoiaHR0cHM6Ly9hNGlnY3ZzZ3kwaTQ3b3hyZXVyei5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJhNGlnY3ZzZ3kwaTQ3b3hyZXVyeiIsInJvbGUiOiJhbm9uIn0.-JX0x8UHOWW1p8dYEO2QNic7a55Ur1c_ij5ZWhy4_ePIRSZMw5uG_xaljO40gb_ZTe1YabR9JaYJkzKUlP1VBw";
-"
+    anonKey: "baas_pub_1gS7BohVKwEzQuqvOihVR6mxxI8JzDRd"
 };
