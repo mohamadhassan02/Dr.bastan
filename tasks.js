@@ -1,5 +1,15 @@
-
 const STORAGE_KEY = "pharmacy_tasks_v1";
+const PHARMACY_ID = 1;
+
+const PROJECT_URL = window.ARIANET_CONFIG?.url;
+const ANON_KEY = window.ARIANET_CONFIG?.anonKey;
+
+if (!PROJECT_URL || !ANON_KEY) {
+    alert("تنظیمات اتصال به آریانت پیدا نشد.");
+    throw new Error("Arianet config missing");
+}
+
+const supabase = window.supabase.createClient(PROJECT_URL, ANON_KEY);
 
 const today = () => {
     const d = new Date();
@@ -41,40 +51,16 @@ const defaultTasks = [
 ];
 
 let tasks = [];
+let currentUser = null;
+let isManager = false;
+let employeeId = null;
 
-try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    tasks = saved ? JSON.parse(saved) : [];
-    if (!Array.isArray(tasks)) tasks = [];
-} catch {
-    tasks = [];
-}
-
-function saveTasks() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
-}
-
-function addDefaultTasks() {
-    const existingTitles = tasks.map(task => task.title);
-
-    const newTasks = defaultTasks
-        .filter(item => !existingTitles.includes(item[0]))
-        .map((item, index) => ({
-            id: Date.now() + index,
-            title: item[0],
-            description: "وظیفه پیش‌فرض مدیریت داروخانه",
-            type: item[1],
-            priority: "عادی",
-            date: today(),
-            person: "",
-            done: false
-        }));
-
-    tasks.push(...newTasks);
-    saveTasks();
-}
-
-addDefaultTasks();
+let permissions = {
+    can_view: false,
+    can_create: false,
+    can_update: false,
+    can_delete: false
+};
 
 const form = document.getElementById("taskForm");
 const titleInput = document.getElementById("taskTitle");
@@ -88,7 +74,266 @@ const filterStatus = document.getElementById("filterStatus");
 const filterType = document.getElementById("filterType");
 const taskSearch = document.getElementById("taskSearch");
 
-dateInput.value = today();
+function showError(message) {
+    alert(message);
+}
+
+function can(action) {
+    return isManager || permissions[`can_${action}`] === true;
+}
+
+async function resolveUserRole() {
+    const { data: sessionData, error: sessionError } =
+        await supabase.auth.getSession();
+
+    if (sessionError || !sessionData.session) {
+        location.href = "index.html";
+        throw new Error("No active session");
+    }
+
+    currentUser = sessionData.session.user;
+
+    const response = await fetch(
+        `${PROJECT_URL}/functions/v1/resolve-login-role`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${sessionData.session.access_token}`,
+                "apikey": ANON_KEY
+            },
+            body: JSON.stringify({})
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error("خطا در دریافت نقش کاربر");
+    }
+
+    const result = await response.json();
+
+    if (result.role === "manager") {
+        isManager = true;
+        return;
+    }
+
+    if (result.role !== "employee") {
+        throw new Error("نقش کاربر معتبر نیست");
+    }
+
+    isManager = false;
+
+    const profile = result.employee || result.profile || result.data;
+
+    if (!profile || !profile.id) {
+        throw new Error("اطلاعات کارمند دریافت نشد");
+    }
+
+    employeeId = profile.id;
+}
+
+async function loadPermissions() {
+    if (isManager) return;
+
+    const { data, error } = await supabase
+        .from("pharmacy_employee_permissions")
+        .select("can_view, can_create, can_update, can_delete")
+        .eq("pharmacy_id", PHARMACY_ID)
+        .eq("employee_id", employeeId)
+        .eq("module", "tasks")
+        .maybeSingle();
+
+    if (error) throw error;
+
+    permissions = data || {
+        can_view: false,
+        can_create: false,
+        can_update: false,
+        can_delete: false
+    };
+}
+
+function normalizeTask(row) {
+    return {
+        id: row.id,
+        title: row.title,
+        description: row.description || "",
+        type: row.type || "یک‌بار",
+        priority: row.priority || "عادی",
+        date: row.due_date || today(),
+        person: row.person || "",
+        done: row.done === true
+    };
+}
+
+async function loadTasks() {
+    if (!can("view")) {
+        tasks = [];
+        renderTasks();
+        showError("شما اجازه مشاهده وظایف را ندارید.");
+        return;
+    }
+
+    const { data, error } = await supabase
+        .from("pharmacy_tasks")
+        .select("*")
+        .eq("pharmacy_id", PHARMACY_ID)
+        .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    tasks = (data || []).map(normalizeTask);
+    renderTasks();
+}
+
+async function saveTaskToDatabase(task) {
+    const payload = {
+        pharmacy_id: PHARMACY_ID,
+        title: task.title,
+        description: task.description || "",
+        type: task.type,
+        priority: task.priority,
+        due_date: task.date || null,
+        person: task.person || "",
+        done: task.done === true
+    };
+
+    const { data, error } = await supabase
+        .from("pharmacy_tasks")
+        .insert(payload)
+        .select()
+        .single();
+
+    if (error) throw error;
+
+    return normalizeTask(data);
+}
+
+async function updateTaskInDatabase(task) {
+    const payload = {
+        title: task.title,
+        description: task.description || "",
+        type: task.type,
+        priority: task.priority,
+        due_date: task.date || null,
+        person: task.person || "",
+        done: task.done === true
+    };
+
+    const { data, error } = await supabase
+        .from("pharmacy_tasks")
+        .update(payload)
+        .eq("id", task.id)
+        .eq("pharmacy_id", PHARMACY_ID)
+        .select()
+        .single();
+
+    if (error) throw error;
+    if (!data) throw new Error("وظیفه ویرایش نشد.");
+
+    return normalizeTask(data);
+}
+
+async function deleteTaskFromDatabase(id) {
+    const { data, error } = await supabase
+        .from("pharmacy_tasks")
+        .delete()
+        .eq("id", id)
+        .eq("pharmacy_id", PHARMACY_ID)
+        .select();
+
+    if (error) throw error;
+    if (!data || data.length === 0) {
+        throw new Error("وظیفه حذف نشد یا اجازه حذف ندارید.");
+    }
+}
+
+async function migrateOldTasks() {
+    const migrationKey = `pharmacy_tasks_migrated_${PHARMACY_ID}`;
+
+    if (localStorage.getItem(migrationKey) === "true") return;
+
+    let oldTasks = [];
+
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        oldTasks = saved ? JSON.parse(saved) : [];
+    } catch {
+        oldTasks = [];
+    }
+
+    if (!Array.isArray(oldTasks)) oldTasks = [];
+
+    const { data: existing, error } = await supabase
+        .from("pharmacy_tasks")
+        .select("title, due_date")
+        .eq("pharmacy_id", PHARMACY_ID);
+
+    if (error) throw error;
+
+    const existingTitles = new Set(
+        (existing || []).map(task => task.title)
+    );
+
+    const toInsert = oldTasks
+        .filter(task => task.title && !existingTitles.has(task.title))
+        .map(task => ({
+            pharmacy_id: PHARMACY_ID,
+            title: task.title,
+            description: task.description || "",
+            type: task.type || "یک‌بار",
+            priority: task.priority || "عادی",
+            due_date: task.date || today(),
+            person: task.person || "",
+            done: task.done === true
+        }));
+
+    if (toInsert.length) {
+        const { error: insertError } = await supabase
+            .from("pharmacy_tasks")
+            .insert(toInsert);
+
+        if (insertError) throw insertError;
+    }
+
+    localStorage.setItem(migrationKey, "true");
+}
+
+async function addDefaultTasks() {
+    if (!isManager) return;
+
+    const { data, error } = await supabase
+        .from("pharmacy_tasks")
+        .select("title")
+        .eq("pharmacy_id", PHARMACY_ID);
+
+    if (error) throw error;
+
+    const existingTitles = new Set(
+        (data || []).map(task => task.title)
+    );
+
+    const newTasks = defaultTasks
+        .filter(item => !existingTitles.has(item[0]))
+        .map(item => ({
+            pharmacy_id: PHARMACY_ID,
+            title: item[0],
+            description: "وظیفه پیش‌فرض مدیریت داروخانه",
+            type: item[1],
+            priority: "عادی",
+            due_date: today(),
+            person: "",
+            done: false
+        }));
+
+    if (!newTasks.length) return;
+
+    const { error: insertError } = await supabase
+        .from("pharmacy_tasks")
+        .insert(newTasks);
+
+    if (insertError) throw insertError;
+}
 
 function toPersianDate(date) {
     if (!date) return "بدون تاریخ";
@@ -113,6 +358,8 @@ function updateSummary() {
 }
 
 function renderTasks() {
+    if (!taskList) return;
+
     const status = filterStatus.value;
     const type = filterType.value;
     const searchTerm = taskSearch.value.trim().toLowerCase();
@@ -135,7 +382,14 @@ function renderTasks() {
 
     taskList.innerHTML = "";
 
-    if (filtered.length === 0) {
+    if (!can("view")) {
+        taskList.innerHTML =
+            '<p class="empty">شما اجازه مشاهده وظایف را ندارید.</p>';
+        updateSummary();
+        return;
+    }
+
+    if (!filtered.length) {
         taskList.innerHTML =
             '<p class="empty">وظیفه‌ای برای نمایش وجود ندارد.</p>';
         updateSummary();
@@ -174,39 +428,60 @@ function renderTasks() {
         const actions = document.createElement("div");
         actions.className = "task-actions";
 
-        const doneButton = document.createElement("button");
-        doneButton.type = "button";
-        doneButton.textContent = task.done
-            ? "بازگرداندن"
-            : "انجام شد";
+        if (can("update")) {
+            const doneButton = document.createElement("button");
+            doneButton.type = "button";
+            doneButton.textContent = task.done
+                ? "بازگرداندن"
+                : "انجام شد";
 
-        doneButton.addEventListener("click", () => {
-            task.done = !task.done;
-            saveTasks();
-            renderTasks();
-        });
+            doneButton.addEventListener("click", async () => {
+                try {
+                    const updated = {
+                        ...task,
+                        done: !task.done
+                    };
 
-        const editButton = document.createElement("button");
-        editButton.type = "button";
-        editButton.textContent = "ویرایش";
+                    const saved = await updateTaskInDatabase(updated);
+                    tasks = tasks.map(item =>
+                        item.id === saved.id ? saved : item
+                    );
+                    renderTasks();
+                } catch (error) {
+                    showError(error.message || "خطا در تغییر وضعیت وظیفه");
+                }
+            });
 
-        editButton.addEventListener("click", () => {
-            editTask(task.id);
-        });
+            actions.appendChild(doneButton);
 
-        const deleteButton = document.createElement("button");
-        deleteButton.type = "button";
-        deleteButton.textContent = "حذف";
+            const editButton = document.createElement("button");
+            editButton.type = "button";
+            editButton.textContent = "ویرایش";
+            editButton.addEventListener("click", () => editTask(task.id));
 
-        deleteButton.addEventListener("click", () => {
-            if (confirm("آیا از حذف این وظیفه مطمئن هستید؟")) {
-                tasks = tasks.filter(item => item.id !== task.id);
-                saveTasks();
-                renderTasks();
-            }
-        });
+            actions.appendChild(editButton);
+        }
 
-        actions.append(doneButton, editButton, deleteButton);
+        if (can("delete")) {
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.textContent = "حذف";
+
+            deleteButton.addEventListener("click", async () => {
+                if (!confirm("آیا از حذف این وظیفه مطمئن هستید؟")) return;
+
+                try {
+                    await deleteTaskFromDatabase(task.id);
+                    tasks = tasks.filter(item => item.id !== task.id);
+                    renderTasks();
+                } catch (error) {
+                    showError(error.message || "خطا در حذف وظیفه");
+                }
+            });
+
+            actions.appendChild(deleteButton);
+        }
+
         card.append(heading, description, details, actions);
         taskList.appendChild(card);
     });
@@ -214,7 +489,12 @@ function renderTasks() {
     updateSummary();
 }
 
-function editTask(id) {
+async function editTask(id) {
+    if (!can("update")) {
+        showError("اجازه ویرایش ندارید.");
+        return;
+    }
+
     const task = tasks.find(item => item.id === id);
     if (!task) return;
 
@@ -283,49 +563,101 @@ function editTask(id) {
     );
     if (newPerson === null) return;
 
-    task.title = newTitle.trim();
-    task.description = newDescription.trim();
-    task.type = newType.trim();
-    task.priority = newPriority.trim();
-    task.date = newDate.trim();
-    task.person = newPerson.trim();
+    const updated = {
+        ...task,
+        title: newTitle.trim(),
+        description: newDescription.trim(),
+        type: newType.trim(),
+        priority: newPriority.trim(),
+        date: newDate.trim(),
+        person: newPerson.trim()
+    };
 
-    saveTasks();
-    renderTasks();
+    try {
+        const saved = await updateTaskInDatabase(updated);
 
-    alert("وظیفه با موفقیت ویرایش شد.");
+        tasks = tasks.map(item =>
+            item.id === saved.id ? saved : item
+        );
+
+        renderTasks();
+        alert("وظیفه با موفقیت ویرایش شد.");
+    } catch (error) {
+        showError(error.message || "خطا در ویرایش وظیفه");
+    }
 }
 
-form.addEventListener("submit", event => {
-    event.preventDefault();
+if (form) {
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
 
-    const title = titleInput.value.trim();
+        if (!can("create")) {
+            showError("شما اجازه ثبت وظیفه ندارید.");
+            return;
+        }
 
-    if (!title) {
-        alert("لطفاً عنوان وظیفه را وارد کنید.");
-        return;
-    }
+        const title = titleInput.value.trim();
 
-    tasks.unshift({
-        id: Date.now(),
-        title,
-        description: descriptionInput.value.trim(),
-        type: typeInput.value,
-        priority: priorityInput.value,
-        date: dateInput.value,
-        person: personInput.value.trim(),
-        done: false
+        if (!title) {
+            alert("لطفاً عنوان وظیفه را وارد کنید.");
+            return;
+        }
+
+        const task = {
+            title,
+            description: descriptionInput.value.trim(),
+            type: typeInput.value,
+            priority: priorityInput.value,
+            date: dateInput.value,
+            person: personInput.value.trim(),
+            done: false
+        };
+
+        try {
+            const saved = await saveTaskToDatabase(task);
+            tasks.unshift(saved);
+
+            form.reset();
+            dateInput.value = today();
+            renderTasks();
+        } catch (error) {
+            showError(error.message || "خطا در ثبت وظیفه");
+        }
     });
-
-    saveTasks();
-    form.reset();
-    dateInput.value = today();
-
-    renderTasks();
-});
+}
 
 filterStatus.addEventListener("change", renderTasks);
 filterType.addEventListener("change", renderTasks);
 taskSearch.addEventListener("input", renderTasks);
 
-renderTasks();
+async function initializeTasks() {
+    try {
+        dateInput.value = today();
+
+        await resolveUserRole();
+        await loadPermissions();
+
+        if (!can("view")) {
+            renderTasks();
+            showError("مدیر هنوز اجازه مشاهده وظایف را برای شما فعال نکرده است.");
+            return;
+        }
+
+        if (isManager) {
+            await migrateOldTasks();
+            await addDefaultTasks();
+        }
+
+        await loadTasks();
+
+        if (form && !can("create")) {
+            form.style.display = "none";
+        }
+
+    } catch (error) {
+        console.error("Tasks initialization error:", error);
+        showError(error.message || "خطا در بارگذاری وظایف");
+    }
+}
+
+initializeTasks();
