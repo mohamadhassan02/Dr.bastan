@@ -2,6 +2,24 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
+    <div id="pharmacyInfo" style="color:#e4c987; padding:10px 0;">
+    <strong id="pharmacyName"></strong>
+    <span id="managerName"></span>
+</div>
+
+<script>
+const profile = JSON.parse(
+    localStorage.getItem("pharmacy_profile_v1") || "null"
+);
+
+if (profile) {
+    document.getElementById("pharmacyName").textContent =
+        "داروخانه: " + profile.pharmacyName;
+
+    document.getElementById("managerName").textContent =
+        " | مدیر: " + profile.managerName;
+}
+</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>داشبورد مدیریت</title>
