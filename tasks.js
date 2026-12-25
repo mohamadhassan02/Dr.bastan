@@ -78,6 +78,7 @@ const personInput = document.getElementById("taskPerson");
 const taskList = document.getElementById("taskList");
 const filterStatus = document.getElementById("filterStatus");
 const filterType = document.getElementById("filterType");
+const taskSearch = document.getElementById("taskSearch");
 
 dateInput.value = today();
 
