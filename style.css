@@ -1,1 +1,28 @@
 
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Tahoma, sans-serif;
+    direction: rtl;
+    background-color: #f0f4f8;
+    color: #333;
+    padding: 30px;
+}
+
+h1 {
+    color: #087f8c;
+    text-align: center;
+    margin-top: 50px;
+    margin-bottom: 20px;
+}
+
+p {
+    text-align: center;
+    font-size: 18px;
+    color: #555;
+}
+
