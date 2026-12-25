@@ -1,38 +1,329 @@
+
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مدیریت</title>
-    <link rel="stylesheet" href="style.css">
+    <meta name="theme-color" content="#101b32">
     <link rel="manifest" href="manifest.json">
+    <title>ورود به مدیریت داروخانه</title>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            font-family: 'Vazirmatn', sans-serif;
+            background: linear-gradient(135deg, #101b32, #263d5d);
+        }
+
+        .login-box {
+            width: 100%;
+            max-width: 440px;
+            background: white;
+            padding: 32px;
+            border-radius: 20px;
+            border-top: 5px solid #c9a45c;
+            box-shadow: 0 20px 60px #0003;
+        }
+
+        .logo {
+            text-align: center;
+            font-size: 42px;
+            margin-bottom: 8px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #101b32;
+            font-size: 22px;
+            margin: 0 0 8px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #8290a5;
+            font-size: 13px;
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            margin: 15px 0 7px;
+            color: #344158;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        input {
+            width: 100%;
+            padding: 13px;
+            border: 1px solid #dfe4ec;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 14px;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: #c9a45c;
+            box-shadow: 0 0 0 3px #c9a45c20;
+        }
+
+        button {
+            width: 100%;
+            margin-top: 24px;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(120deg, #b18b45, #dfc17d);
+            color: #101b32;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .message {
+            margin-top: 15px;
+            text-align: center;
+            font-size: 13px;
+            line-height: 1.8;
+            color: #c0392b;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .notice {
+            margin-top: 18px;
+            color: #8290a5;
+            font-size: 11px;
+            line-height: 1.9;
+            text-align: center;
+        }
+    </style>
 </head>
+
 <body>
-    <script>
+
+<div class="login-box">
+    <div class="logo">💊</div>
+
+    <h1>مدیریت داروخانه</h1>
+    <p class="subtitle" id="subtitle">سامانه مدیریت و کنترل داروخانه</p>
+
+    <form id="registerForm" class="hidden">
+
+        <label for="pharmacyName">نام داروخانه</label>
+        <input id="pharmacyName" required
+               placeholder="نام داروخانه را وارد کنید">
+
+        <label for="managerName">نام و نام خانوادگی مدیر</label>
+        <input id="managerName" required
+               placeholder="نام مدیر">
+
+        <label for="newUsername">نام کاربری</label>
+        <input id="newUsername" required
+               autocomplete="username"
+               placeholder="نام کاربری دلخواه">
+
+        <label for="newPassword">رمز عبور</label>
+        <input id="newPassword" type="password"
+               required minlength="8"
+               autocomplete="new-password"
+               placeholder="حداقل ۸ کاراکتر">
+
+        <button type="submit">ثبت‌نام مدیر اصلی</button>
+    </form>
+
+    <form id="loginForm" class="hidden">
+
+        <label for="username">نام کاربری</label>
+        <input id="username" required
+               autocomplete="username"
+               placeholder="نام کاربری">
+
+        <label for="password">رمز عبور</label>
+        <input id="password" type="password"
+               required autocomplete="current-password"
+               placeholder="رمز عبور">
+
+        <button type="submit">ورود به داشبورد</button>
+    </form>
+
+    <div id="message" class="message"></div>
+
+    <p class="notice">
+        نسخه آزمایشی مدیریت داروخانه
+    </p>
+</div>
+
+<script>
+const ACCOUNT_KEY = "pharmacy_manager_account_v1";
+const PROFILE_KEY = "pharmacy_profile_v1";
+
+const registerForm = document.getElementById("registerForm");
+const loginForm = document.getElementById("loginForm");
+const message = document.getElementById("message");
+const subtitle = document.getElementById("subtitle");
+
+function showMessage(text, success = false) {
+    message.style.color = success ? "#23876a" : "#c0392b";
+    message.textContent = text;
+}
+
+function getAccount() {
+    try {
+        return JSON.parse(localStorage.getItem(ACCOUNT_KEY));
+    } catch {
+        return null;
+    }
+}
+
+function showCorrectForm() {
+    const account = getAccount();
+
+    if (account) {
+        registerForm.classList.add("hidden");
+        loginForm.classList.remove("hidden");
+        subtitle.textContent = "ورود مدیر اصلی داروخانه";
+    } else {
+        loginForm.classList.add("hidden");
+        registerForm.classList.remove("hidden");
+        subtitle.textContent = "ثبت‌نام اولیه مدیر داروخانه";
+    }
+}
+
+function randomSalt() {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function hashPassword(password, salt) {
+    const data = new TextEncoder().encode(salt + password);
+    const hash = await crypto.subtle.digest("SHA-256", data);
+
+    return Array.from(new Uint8Array(hash),
+        b => b.toString(16).padStart(2, "0")).join("");
+}
+
+registerForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (getAccount()) {
+        showCorrectForm();
+        return;
+    }
+
+    const pharmacyName =
+        document.getElementById("pharmacyName").value.trim();
+
+    const managerName =
+        document.getElementById("managerName").value.trim();
+
+    const username =
+        document.getElementById("newUsername").value.trim();
+
+    const password =
+        document.getElementById("newPassword").value;
+
+    if (!pharmacyName || !managerName || !username) {
+        showMessage("تمام اطلاعات را وارد کنید.");
+        return;
+    }
+
+    if (password.length < 8) {
+        showMessage("رمز عبور باید حداقل ۸ کاراکتر باشد.");
+        return;
+    }
+
+    if (!crypto.subtle) {
+        showMessage("مرورگر از قابلیت رمزنگاری پشتیبانی نمی‌کند.");
+        return;
+    }
+
+    try {
+        const salt = randomSalt();
+        const passwordHash = await hashPassword(password, salt);
+
+        const account = {
+            username,
+            salt,
+            passwordHash,
+            role: "admin"
+        };
+
+        const profile = {
+            pharmacyName,
+            managerName
+        };
+
+        localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+        localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+
+        showMessage("ثبت‌نام انجام شد. اکنون وارد شوید.", true);
+
+        registerForm.reset();
+        showCorrectForm();
+
+    } catch {
+        showMessage("ثبت‌نام انجام نشد. دوباره تلاش کنید.");
+    }
+});
+
+loginForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const account = getAccount();
+
+    if (!account) {
+        showCorrectForm();
+        showMessage("ابتدا مدیر اصلی باید ثبت‌نام کند.");
+        return;
+    }
+
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value;
+
+    try {
+        const passwordHash = await hashPassword(password, account.salt);
+
+        if (
+            username !== account.username ||
+            passwordHash !== account.passwordHash
+        ) {
+            showMessage("نام کاربری یا رمز عبور اشتباه است.");
+            return;
+        }
+
+        sessionStorage.setItem("pharmacy_demo_logged_in", "true");
+        window.location.href = "dashboard.html";
+
+    } catch {
+        showMessage("خطا در ورود. دوباره تلاش کنید.");
+    }
+});
+
 if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
         navigator.serviceWorker.register("./service-worker.js")
-            .catch(error => console.error("خطا:", error));
+            .catch(error => console.error(error));
     });
 }
-    </script>
 
-    <div class="login-container">
-        <h1>مدیریت</h1>
-        <p>سیستم مدیریت داروخانه</p>
-
-        <form>
-            <label>نام کاربری</label>
-            <input type="text" placeholder="نام کاربری خود را وارد کنید">
-
-            <label>رمز عبور</label>
-            <input type="password" placeholder="رمز عبور خود را وارد کنید">
-
-            <button type="button">ورود به سیستم</button>
-        </form>
-
-        <p class="footer">سامانه مدیریت داروخانه شبانه‌روزی</p>
-    </div>
+showCorrectForm();
+</script>
 
 </body>
 </html>
