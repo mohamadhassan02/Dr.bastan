@@ -54,19 +54,27 @@ function saveTasks() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
 }
 
-if (!localStorage.getItem(STORAGE_KEY)) {
-    tasks = defaultTasks.map((item, index) => ({
-        id: Date.now() + index,
-        title: item[0],
-        description: "وظیفه پیش‌فرض مدیریت داروخانه",
-        type: item[1],
-        priority: "عادی",
-        date: today(),
-        person: "",
-        done: false
-    }));
+function addDefaultTasks() {
+    const existingTitles = tasks.map(task => task.title);
+
+    const newTasks = defaultTasks
+        .filter(item => !existingTitles.includes(item[0]))
+        .map((item, index) => ({
+            id: Date.now() + index,
+            title: item[0],
+            description: "وظیفه پیش‌فرض مدیریت داروخانه",
+            type: item[1],
+            priority: "عادی",
+            date: today(),
+            person: "",
+            done: false
+        }));
+
+    tasks.push(...newTasks);
     saveTasks();
 }
+
+addDefaultTasks();
 
 const form = document.getElementById("taskForm");
 const titleInput = document.getElementById("taskTitle");
@@ -107,6 +115,7 @@ function updateSummary() {
 function renderTasks() {
     const status = filterStatus.value;
     const type = filterType.value;
+    const searchTerm = taskSearch.value.trim().toLowerCase();
 
     const filtered = tasks.filter(task => {
         const statusMatch =
@@ -117,7 +126,11 @@ function renderTasks() {
         const typeMatch =
             type === "all" || task.type === type;
 
-        return statusMatch && typeMatch;
+        const searchMatch =
+            (task.title || "").toLowerCase().includes(searchTerm) ||
+            (task.person || "").toLowerCase().includes(searchTerm);
+
+        return statusMatch && typeMatch && searchMatch;
     });
 
     taskList.innerHTML = "";
@@ -194,9 +207,7 @@ function renderTasks() {
         });
 
         actions.append(doneButton, editButton, deleteButton);
-
         card.append(heading, description, details, actions);
-
         taskList.appendChild(card);
     });
 
@@ -258,8 +269,10 @@ function editTask(id) {
 
     const parsedDate = new Date(newDate.trim() + "T00:00:00");
 
-    if (Number.isNaN(parsedDate.getTime()) ||
-        parsedDate.toISOString().slice(0, 10) !== newDate.trim()) {
+    if (
+        Number.isNaN(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== newDate.trim()
+    ) {
         alert("تاریخ واردشده معتبر نیست.");
         return;
     }
@@ -313,32 +326,6 @@ form.addEventListener("submit", event => {
 
 filterStatus.addEventListener("change", renderTasks);
 filterType.addEventListener("change", renderTasks);
-function addDefaultTasks() {
-    const existingTitles = tasks.map(task => task.title);
-
-    const newTasks = defaultTasks
-        .filter(item => !existingTitles.includes(item[0]))
-        .map((item, index) => ({
-            id: Date.now() + index,
-            title: item[0],
-            description: "وظیفه پیش‌فرض مدیریت داروخانه",
-            type: item[1],
-            priority: "عادی",
-            date: today(),
-            person: "",
-            done: false
-        }));
-
-    tasks.push(...newTasks);
-
-    saveTasks();
-    renderTasks();
-
-    alert(newTasks.length
-        ? "وظایف پیش‌فرض اضافه شدند."
-        : "تمام وظایف پیش‌فرض از قبل وجود دارند.");
-}
-
-addDefaultTasks();
+taskSearch.addEventListener("input", renderTasks);
 
 renderTasks();
