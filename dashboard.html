@@ -96,9 +96,15 @@
                 <h2 id="waitingOrders">۰</h2>
             </div>
 
+            <div class="stat-card">
+                <span>💊</span>
+                <p>داروهای نزدیک به انقضا</p>
+                <h2 id="nearExpiry">۰</h2>
+            </div>
+
         </section>
 
-        <!-- بخش دسترسی سریع -->
+        <!-- دسترسی سریع -->
         <section class="content-grid">
 
             <div class="panel">
@@ -141,7 +147,7 @@
 <script>
 (function () {
 
-    // نمایش اطلاعات داروخانه و مدیر
+    // اطلاعات داروخانه و مدیر
     try {
         const profile = JSON.parse(
             localStorage.getItem("pharmacy_profile_v1") || "null"
@@ -229,7 +235,72 @@
             waitingOrders.toLocaleString("fa-IR");
 
     } catch (error) {
-        console.error("خطا در شمارش سفارش‌های دارو:", error);
+        console.error("خطا در شمارش سفارش‌ها:", error);
+    }
+
+    // محاسبه روزهای باقی‌مانده تا انقضا
+    function getDaysLeft(dateString) {
+        if (typeof dateString !== "string" ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+            return null;
+        }
+
+        const parts = dateString.split("-").map(Number);
+
+        const expiryDate = new Date(Date.UTC(
+            parts[0], parts[1] - 1, parts[2]
+        ));
+
+        if (
+            expiryDate.getUTCFullYear() !== parts[0] ||
+            expiryDate.getUTCMonth() !== parts[1] - 1 ||
+            expiryDate.getUTCDate() !== parts[2]
+        ) {
+            return null;
+        }
+
+        const now = new Date();
+
+        const today = Date.UTC(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate()
+        );
+
+        return Math.ceil(
+            (expiryDate.getTime() - today) / 86400000
+        );
+    }
+
+    // شمارش داروهای نزدیک به انقضا
+    try {
+        const medicines = JSON.parse(
+            localStorage.getItem("pharmacy_expiry_v1") || "[]"
+        );
+
+        const validMedicines = Array.isArray(medicines)
+            ? medicines
+            : [];
+
+        const nearExpiry = validMedicines.filter(medicine => {
+
+            const days = getDaysLeft(medicine.expiry);
+            const warningDays = Number(medicine.warningDays);
+
+            return (
+                days !== null &&
+                days >= 0 &&
+                Number.isFinite(warningDays) &&
+                days <= warningDays
+            );
+
+        }).length;
+
+        document.getElementById("nearExpiry").textContent =
+            nearExpiry.toLocaleString("fa-IR");
+
+    } catch (error) {
+        console.error("خطا در شمارش داروهای نزدیک به انقضا:", error);
     }
 
 })();
