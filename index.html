@@ -10,7 +10,6 @@
 
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
-
         * { box-sizing: border-box; }
 
         body {
@@ -34,44 +33,22 @@
             box-shadow: 0 20px 60px #0003;
         }
 
-        .logo {
-            text-align: center;
-            font-size: 42px;
-            margin-bottom: 8px;
-        }
-
-        h1 {
-            text-align: center;
-            color: #101b32;
-            font-size: 22px;
-            margin: 0 0 8px;
-        }
-
+        .logo { text-align: center; font-size: 42px; margin-bottom: 8px; }
+        h1 { text-align: center; color: #101b32; font-size: 22px; margin: 0 0 8px; }
         .subtitle {
-            text-align: center;
-            color: #8290a5;
-            font-size: 13px;
-            margin-bottom: 25px;
-            line-height: 1.9;
+            text-align: center; color: #8290a5; font-size: 13px;
+            margin-bottom: 25px; line-height: 1.9;
         }
 
         label {
-            display: block;
-            margin: 15px 0 7px;
-            color: #344158;
-            font-size: 13px;
-            font-weight: 600;
+            display: block; margin: 15px 0 7px;
+            color: #344158; font-size: 13px; font-weight: 600;
         }
 
         input {
-            width: 100%;
-            padding: 13px;
-            border: 1px solid #dfe4ec;
-            border-radius: 10px;
-            font-family: inherit;
-            font-size: 14px;
-            outline: none;
-            direction: rtl;
+            width: 100%; padding: 13px; border: 1px solid #dfe4ec;
+            border-radius: 10px; font-family: inherit; font-size: 14px;
+            outline: none; direction: rtl;
         }
 
         input:focus {
@@ -80,64 +57,37 @@
         }
 
         button {
-            width: 100%;
-            margin-top: 22px;
-            padding: 14px;
-            border: none;
-            border-radius: 10px;
+            width: 100%; margin-top: 22px; padding: 14px;
+            border: none; border-radius: 10px;
             background: linear-gradient(120deg, #b18b45, #dfc17d);
-            color: #101b32;
-            font-family: inherit;
-            font-size: 15px;
-            font-weight: 800;
-            cursor: pointer;
+            color: #101b32; font-family: inherit;
+            font-size: 15px; font-weight: 800; cursor: pointer;
         }
 
-        button:disabled {
-            opacity: .6;
-            cursor: wait;
-        }
-
-        .secondary {
-            background: #edf0f5;
-            color: #263d5d;
-            margin-top: 10px;
-        }
+        button:disabled { opacity: .6; cursor: wait; }
+        .secondary { background: #edf0f5; color: #263d5d; margin-top: 10px; }
 
         .message {
-            margin-top: 15px;
-            text-align: center;
-            font-size: 13px;
-            line-height: 2;
-            color: #c0392b;
-            overflow-wrap: anywhere;
+            margin-top: 15px; text-align: center; font-size: 13px;
+            line-height: 2; color: #c0392b; overflow-wrap: anywhere;
         }
 
         .hidden { display: none; }
 
         .notice {
-            margin-top: 18px;
-            color: #8290a5;
-            font-size: 11px;
-            line-height: 1.9;
-            text-align: center;
+            margin-top: 18px; color: #8290a5; font-size: 11px;
+            line-height: 1.9; text-align: center;
         }
     </style>
 </head>
 
 <body>
-
 <div class="login-box">
     <div class="logo">💊</div>
-
     <h1>مدیریت داروخانه</h1>
-
-    <p class="subtitle" id="subtitle">
-        ورود مدیر یا کارمند داروخانه
-    </p>
+    <p class="subtitle" id="subtitle">ورود مدیر یا کارمند داروخانه</p>
 
     <form id="registerForm" class="hidden">
-
         <label for="pharmacyName">نام داروخانه</label>
         <input id="pharmacyName" required placeholder="نام داروخانه">
 
@@ -145,86 +95,58 @@
         <input id="managerName" required placeholder="نام مدیر">
 
         <label for="registerEmail">ایمیل</label>
-        <input id="registerEmail" type="email" required
-               autocomplete="email"
-               placeholder="example@gmail.com"
-               dir="ltr">
+        <input id="registerEmail" type="email" required autocomplete="email"
+               placeholder="example@gmail.com" dir="ltr">
 
         <label for="registerPassword">رمز عبور</label>
-        <input id="registerPassword" type="password"
-               required minlength="8"
-               autocomplete="new-password"
-               placeholder="حداقل ۸ کاراکتر">
+        <input id="registerPassword" type="password" required minlength="8"
+               autocomplete="new-password" placeholder="حداقل ۸ کاراکتر">
 
-        <button id="registerButton" type="submit">
-            ثبت‌نام داروخانه
-        </button>
-
+        <button id="registerButton" type="submit">ثبت‌نام داروخانه</button>
         <button class="secondary" type="button" id="showLoginButton">
             قبلاً ثبت‌نام کرده‌ام
         </button>
     </form>
 
     <form id="loginForm">
-
-        <label for="loginEmail">
-            ایمیل مدیر یا نام کاربری کارمند
-        </label>
-
-        <input id="loginEmail" type="text" required
-               autocomplete="username"
+        <label for="loginEmail">ایمیل مدیر یا نام کاربری کارمند</label>
+        <input id="loginEmail" type="text" required autocomplete="username"
                placeholder="ایمیل مدیر یا نام کاربری کارمند">
 
         <label for="loginPassword">رمز عبور</label>
+        <input id="loginPassword" type="password" required
+               autocomplete="current-password" placeholder="رمز عبور">
 
-        <input id="loginPassword" type="password"
-               required autocomplete="current-password"
-               placeholder="رمز عبور">
-
-        <button id="loginButton" type="submit">
-            ورود به سامانه
-        </button>
-
-        <button class="secondary" type="button"
-                id="showRegisterButton">
+        <button id="loginButton" type="submit">ورود به سامانه</button>
+        <button class="secondary" type="button" id="showRegisterButton">
             ثبت‌نام داروخانه جدید
         </button>
     </form>
 
     <form id="setupForm" class="hidden">
-
         <label for="setupPharmacyName">نام داروخانه</label>
-        <input id="setupPharmacyName" required
-               placeholder="نام داروخانه">
+        <input id="setupPharmacyName" required placeholder="نام داروخانه">
 
         <label for="setupManagerName">نام و نام خانوادگی مدیر</label>
-        <input id="setupManagerName" required
-               placeholder="نام مدیر">
+        <input id="setupManagerName" required placeholder="نام مدیر">
 
-        <button id="setupButton" type="submit">
-            ایجاد داروخانه و ورود
-        </button>
+        <button id="setupButton" type="submit">ایجاد داروخانه و ورود</button>
     </form>
 
     <div id="message" class="message"></div>
-
-    <p class="notice">
-        سامانه مدیریت داروخانه Dr.bastan
-    </p>
+    <p class="notice">سامانه مدیریت داروخانه Dr.bastan</p>
 </div>
 
+<!-- ابتدا تنظیمات آریانت بارگذاری می‌شود -->
+<script src="./arianet-config.js"></script>
+
+<!-- سپس کتابخانه Supabase -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <script>
-const PROJECT_URL =
-    "https://a4igcvsgy0i47oxreurz.baas.arianet.app";
+"use strict";
 
-const ANON_KEY =
-    "eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfNDNiNTI3ZjRiZjg2NzdjYSIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTM1NzI4MTAsImlhdCI6MTc5ODIxMjgxMCwiaXNzIjoiaHR0cHM6Ly9hNGlnY3ZzZ3kwaTQ3b3hyZXVyei5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJhNGlnY3ZzZ3kwaTQ3b3hyZXVyeiIsInJvbGUiOiJhbm9uIn0.-JX0x8UHOWW1p8dYEO2QNic7a55Ur1c_ij5ZWhy4_ePIRSZMw5uG_xaljO40gb_ZTe1YabR9JaYJkzKUlP1VBw";
-
-const SITE_URL =
-    "https://mohamadhassan02.github.io/Dr.bastan/";
-
+const SITE_URL = "https://mohamadhassan02.github.io/Dr.bastan/";
 const PENDING_KEY = "pharmacy_pending_setup_v1";
 
 const registerForm = document.getElementById("registerForm");
@@ -261,6 +183,25 @@ function showRegister() {
     showMessage("");
 }
 
+function getPending() {
+    try {
+        return JSON.parse(localStorage.getItem(PENDING_KEY));
+    } catch {
+        return null;
+    }
+}
+
+function savePending(pharmacyName, managerName) {
+    localStorage.setItem(PENDING_KEY, JSON.stringify({
+        pharmacyName,
+        managerName
+    }));
+}
+
+function clearPending() {
+    localStorage.removeItem(PENDING_KEY);
+}
+
 function showSetup() {
     hideForms();
     setupForm.classList.remove("hidden");
@@ -282,28 +223,8 @@ function showSetup() {
     }
 }
 
-function getPending() {
-    try {
-        return JSON.parse(localStorage.getItem(PENDING_KEY));
-    } catch {
-        return null;
-    }
-}
-
-function savePending(pharmacyName, managerName) {
-    localStorage.setItem(PENDING_KEY, JSON.stringify({
-        pharmacyName,
-        managerName
-    }));
-}
-
-function clearPending() {
-    localStorage.removeItem(PENDING_KEY);
-}
-
 function setBusy(value) {
     busy = value;
-
     document.querySelectorAll("button").forEach(button => {
         button.disabled = value;
     });
@@ -326,18 +247,16 @@ function getFriendlyError(error) {
     }
 
     if (lower.includes("failed to fetch")) {
-        return "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.";
+        return "ارتباط با سرور برقرار نشد. اینترنت را بررسی کنید.";
     }
 
     return text;
 }
 
-// تشخیص مستقیم نقش کاربر از دیتابیس، بدون Edge Function
+// تشخیص نقش کاربر مستقیماً از دیتابیس
 async function finishLogin() {
-    const {
-        data: sessionData,
-        error: sessionError
-    } = await supabaseClient.auth.getSession();
+    const { data: sessionData, error: sessionError } =
+        await supabaseClient.auth.getSession();
 
     if (sessionError) throw sessionError;
 
@@ -351,20 +270,16 @@ async function finishLogin() {
     const userId = session.user.id;
 
     // بررسی عضویت مدیر
-    const {
-        data: manager,
-        error: managerError
-    } = await supabaseClient
-        .from("pharmacy_members")
-        .select("id, pharmacy_id, role")
-        .eq("user_id", userId)
-        .limit(1)
-        .maybeSingle();
+    const { data: manager, error: managerError } =
+        await supabaseClient
+            .from("pharmacy_members")
+            .select("id, pharmacy_id, role")
+            .eq("user_id", userId)
+            .limit(1)
+            .maybeSingle();
 
     if (managerError) {
-        throw new Error(
-            "بررسی دسترسی مدیر ناموفق بود: " + managerError.message
-        );
+        throw new Error("خطای بررسی مدیر: " + managerError.message);
     }
 
     if (manager) {
@@ -374,20 +289,16 @@ async function finishLogin() {
         return;
     }
 
-    // بررسی پروفایل کارمند
-    const {
-        data: employee,
-        error: employeeError
-    } = await supabaseClient
-        .from("pharmacy_employees")
-        .select("id, pharmacy_id, name, username, role, shift, phone, is_active")
-        .eq("auth_user_id", userId)
-        .maybeSingle();
+    // بررسی حساب کارمند
+    const { data: employee, error: employeeError } =
+        await supabaseClient
+            .from("pharmacy_employees")
+            .select("id, pharmacy_id, name, username, role, shift, phone, is_active")
+            .eq("auth_user_id", userId)
+            .maybeSingle();
 
     if (employeeError) {
-        throw new Error(
-            "بررسی دسترسی کارمند ناموفق بود: " + employeeError.message
-        );
+        throw new Error("خطای بررسی کارمند: " + employeeError.message);
     }
 
     if (employee) {
@@ -402,11 +313,10 @@ async function finishLogin() {
         return;
     }
 
-    // حسابی که هنوز داروخانه ندارد
     showSetup();
 }
 
-// ساخت داروخانه برای مدیر
+// ساخت داروخانه
 async function createPharmacy(pharmacyName, managerName) {
     const name = pharmacyName.trim();
     const manager = managerName.trim();
@@ -416,8 +326,10 @@ async function createPharmacy(pharmacyName, managerName) {
         return;
     }
 
-    const { data: sessionData } =
+    const { data: sessionData, error: sessionError } =
         await supabaseClient.auth.getSession();
+
+    if (sessionError) throw sessionError;
 
     if (!sessionData.session) {
         showLogin();
@@ -425,30 +337,21 @@ async function createPharmacy(pharmacyName, managerName) {
         return;
     }
 
-    const { error } = await supabaseClient.rpc(
-        "create_pharmacy",
-        {
-            p_pharmacy_name: name,
-            p_manager_name: manager
-        }
-    );
+    const { error } = await supabaseClient.rpc("create_pharmacy", {
+        p_pharmacy_name: name,
+        p_manager_name: manager
+    });
 
     if (error) throw error;
 
     clearPending();
-
-    showMessage(
-        "داروخانه با موفقیت ثبت شد. در حال ورود...",
-        true
-    );
-
+    showMessage("داروخانه با موفقیت ثبت شد. در حال ورود...", true);
     window.location.replace("dashboard.html");
 }
 
 // ثبت‌نام مدیر
 registerForm.addEventListener("submit", async event => {
     event.preventDefault();
-
     if (busy) return;
 
     const pharmacyName =
@@ -479,14 +382,13 @@ registerForm.addEventListener("submit", async event => {
     try {
         savePending(pharmacyName, managerName);
 
-        const { data, error } =
-            await supabaseClient.auth.signUp({
-                email,
-                password,
-                options: {
-                    emailRedirectTo: SITE_URL
-                }
-            });
+        const { data, error } = await supabaseClient.auth.signUp({
+            email,
+            password,
+            options: {
+                emailRedirectTo: SITE_URL
+            }
+        });
 
         if (error) throw error;
 
@@ -494,7 +396,6 @@ registerForm.addEventListener("submit", async event => {
             await createPharmacy(pharmacyName, managerName);
         } else {
             showLogin();
-
             document.getElementById("loginEmail").value = email;
 
             showMessage(
@@ -502,7 +403,6 @@ registerForm.addEventListener("submit", async event => {
                 true
             );
         }
-
     } catch (error) {
         showMessage(getFriendlyError(error));
     } finally {
@@ -513,12 +413,10 @@ registerForm.addEventListener("submit", async event => {
 // ورود مدیر یا کارمند
 loginForm.addEventListener("submit", async event => {
     event.preventDefault();
-
     if (busy) return;
 
     const loginValue =
-        document.getElementById("loginEmail")
-            .value.trim().toLowerCase();
+        document.getElementById("loginEmail").value.trim().toLowerCase();
 
     const password =
         document.getElementById("loginPassword").value;
@@ -545,16 +443,14 @@ loginForm.addEventListener("submit", async event => {
     showMessage("در حال بررسی حساب...");
 
     try {
-        const { error } =
-            await supabaseClient.auth.signInWithPassword({
-                email: emailForLogin,
-                password
-            });
+        const { error } = await supabaseClient.auth.signInWithPassword({
+            email: emailForLogin,
+            password
+        });
 
         if (error) throw error;
 
         await finishLogin();
-
     } catch (error) {
         showMessage(getFriendlyError(error));
     } finally {
@@ -562,10 +458,9 @@ loginForm.addEventListener("submit", async event => {
     }
 });
 
-// تکمیل اطلاعات داروخانه مدیر
+// تکمیل اطلاعات داروخانه
 setupForm.addEventListener("submit", async event => {
     event.preventDefault();
-
     if (busy) return;
 
     const pharmacyName =
@@ -595,16 +490,26 @@ document.getElementById("showRegisterButton")
 
 // راه‌اندازی صفحه
 async function initialize() {
-    if (!window.supabase || !ANON_KEY) {
+    const config = window.ARIANET_CONFIG;
+
+    if (!config || !config.url || !config.anonKey) {
         showLogin();
-        showMessage("کتابخانه یا کلید اتصال تنظیم نشده است.");
+        showMessage(
+            "تنظیمات سرور کامل نیست. فایل arianet-config.js را بررسی کنید."
+        );
+        return;
+    }
+
+    if (!window.supabase) {
+        showLogin();
+        showMessage("کتابخانه اتصال به سرور بارگذاری نشده است.");
         return;
     }
 
     try {
         supabaseClient = window.supabase.createClient(
-            PROJECT_URL,
-            ANON_KEY,
+            config.url,
+            config.anonKey,
             {
                 auth: {
                     persistSession: true,
@@ -616,6 +521,20 @@ async function initialize() {
 
         showLogin();
 
+        const { data, error } = await supabaseClient.auth.getSession();
+
+        if (error) throw error;
+
+        if (data.session) {
+            setBusy(true);
+            try {
+                await finishLogin();
+            } catch (error) {
+                showMessage(getFriendlyError(error));
+            } finally {
+                setBusy(false);
+            }
+        }
     } catch (error) {
         showLogin();
         showMessage(getFriendlyError(error));
@@ -632,6 +551,5 @@ if ("serviceWorker" in navigator) {
 
 initialize();
 </script>
-
 </body>
 </html>
