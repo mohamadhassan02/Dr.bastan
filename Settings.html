@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101b32">
+    <title>تنظیمات داروخانه</title>
+    <link rel="stylesheet" href="dashboard.css">
+
+    <style>
+        .settings-container {
+            max-width: 750px;
+            margin: 35px auto;
+        }
+
+        .settings-panel {
+            background: #fff;
+            padding: 30px;
+            border-radius: 18px;
+            box-shadow: 0 5px 25px rgba(0,0,0,.06);
+        }
+
+        .settings-panel h2 {
+            margin-top: 0;
+            color: #17243d;
+        }
+
+        .settings-panel label {
+            display: block;
+            margin: 22px 0 8px;
+            font-weight: bold;
+            color: #263650;
+        }
+
+        .settings-panel input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 14px;
+            border: 1px solid #d5dce7;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 15px;
+        }
+
+        .settings-panel input:focus {
+            outline: none;
+            border-color: #c49a45;
+        }
+
+        .save-btn {
+            margin-top: 25px;
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            background: #c49a45;
+            color: white;
+            font-family: inherit;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .save-btn:hover {
+            background: #a77c2e;
+        }
+
+        .message {
+            margin-top: 15px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-top: 20px;
+            color: #c49a45;
+            text-decoration: none;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="dashboard">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">م</div>
+            <div>
+                <h2>مدیریت</h2>
+                <small>سامانه مدیریت داروخانه</small>
+            </div>
+        </div>
+
+        <nav>
+            <a href="dashboard.html">🏠 داشبورد</a>
+            <a href="tasks.html">📋 وظایف من</a>
+            <a href="employees.html">👥 مدیریت کارکنان</a>
+            <a href="expiry.html">💊 انقضای داروها</a>
+            <a href="orders.html">📦 کسری و سفارش دارو</a>
+            <a href="notes.html">📝 دفترچه یادداشت</a>
+            <a class="active" href="settings.html">⚙️ تنظیمات</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <span>نسخه اولیه نرم‌افزار</span>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h1>تنظیمات داروخانه</h1>
+                <p>مدیریت اطلاعات اصلی داروخانه</p>
+            </div>
+        </header>
+
+        <section class="settings-container">
+
+            <div class="settings-panel">
+
+                <h2>⚙️ اطلاعات عمومی</h2>
+                <p>اطلاعات داروخانه و مدیر را ویرایش کنید.</p>
+
+                <form id="settingsForm">
+
+                    <label for="pharmacyName">
+                        نام داروخانه
+                    </label>
+
+                    <input
+                        type="text"
+                        id="pharmacyName"
+                        placeholder="نام داروخانه"
+                        required
+                    >
+
+                    <label for="managerName">
+                        نام مدیر
+                    </label>
+
+                    <input
+                        type="text"
+                        id="managerName"
+                        placeholder="نام مدیر"
+                        required
+                    >
+
+                    <button class="save-btn" type="submit">
+                        ذخیره تغییرات
+                    </button>
+
+                    <div class="message" id="message"></div>
+
+                </form>
+
+                <a class="back-link" href="dashboard.html">
+                    ← بازگشت به داشبورد
+                </a>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</div>
+
+<script>
+(function () {
+
+    const STORAGE_KEY = "pharmacy_profile_v1";
+
+    const pharmacyInput = document.getElementById("pharmacyName");
+    const managerInput = document.getElementById("managerName");
+    const message = document.getElementById("message");
+    const form = document.getElementById("settingsForm");
+
+    function loadSettings() {
+        try {
+            const profile = JSON.parse(
+                localStorage.getItem(STORAGE_KEY) || "null"
+            );
+
+            if (profile) {
+                pharmacyInput.value = profile.pharmacyName || "";
+                managerInput.value = profile.managerName || "";
+            }
+
+        } catch (error) {
+            message.textContent = "خطا در خواندن اطلاعات";
+        }
+    }
+
+    form.addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        const pharmacyName = pharmacyInput.value.trim();
+        const managerName = managerInput.value.trim();
+
+        if (!pharmacyName || !managerName) {
+            message.style.color = "#c0392b";
+            message.textContent = "لطفاً همه فیلدها را تکمیل کنید.";
+            return;
+        }
+
+        try {
+            const oldProfile = JSON.parse(
+                localStorage.getItem(STORAGE_KEY) || "{}"
+            );
+
+            const profile = {
+                ...oldProfile,
+                pharmacyName,
+                managerName
+            };
+
+            localStorage.setItem(
+                STORAGE_KEY,
+                JSON.stringify(profile)
+            );
+
+            message.style.color = "#16834a";
+            message.textContent = "تغییرات با موفقیت ذخیره شد.";
+
+        } catch (error) {
+            message.style.color = "#c0392b";
+            message.textContent = "ذخیره اطلاعات انجام نشد.";
+        }
+    });
+
+    loadSettings();
+
+})();
+</script>
+
+</body>
+</html>
