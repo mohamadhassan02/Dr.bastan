@@ -3,6 +3,21 @@ const EMPLOYEE_KEY = "pharmacy_employees_v1";
 const PHARMACY_ID = 1;
 
 let employees = [];
+let permissionsByEmployee = {};
+
+const MODULES = [
+    { key: "tasks", label: "وظایف" },
+    { key: "orders", label: "سفارشات دارو" },
+    { key: "expiry", label: "انقضای داروها" },
+    { key: "notes", label: "یادداشت‌ها" }
+];
+
+const ACTIONS = [
+    { key: "can_view", label: "مشاهده" },
+    { key: "can_create", label: "ثبت" },
+    { key: "can_update", label: "ویرایش" },
+    { key: "can_delete", label: "حذف" }
+];
 
 const form = document.getElementById("employeeForm");
 const nameInput = document.getElementById("employeeName");
@@ -30,6 +45,103 @@ function normalizeText(value) {
         .toLowerCase()
         .replace(/ي/g, "ی")
         .replace(/ك/g, "ک");
+}
+
+function getEmployeePermissions(employeeId) {
+    return permissionsByEmployee[employeeId] || [];
+}
+
+function getPermission(employeeId, module, action) {
+    const rows = getEmployeePermissions(employeeId);
+
+    const row = rows.find(item => item.module === module);
+
+    return row ? row[action] === true : false;
+}
+
+function createPermissionPanel(employee) {
+    const panel = document.createElement("div");
+    panel.className = "employee-permissions";
+    panel.style.cssText = `
+        display:none;
+        margin-top:15px;
+        padding:15px;
+        border:1px solid #ddd;
+        border-radius:12px;
+        background:#f8fafc;
+    `;
+
+    const title = document.createElement("h3");
+    title.textContent = "مدیریت دسترسی " + employee.name;
+    panel.appendChild(title);
+
+    const description = document.createElement("p");
+    description.textContent =
+        "مجوزهای موردنظر این کارمند را انتخاب کنید.";
+    panel.appendChild(description);
+
+    const table = document.createElement("div");
+    table.style.cssText = `
+        display:grid;
+        grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+        gap:10px;
+    `;
+
+    MODULES.forEach(module => {
+        const moduleBox = document.createElement("div");
+        moduleBox.style.cssText = `
+            background:white;
+            padding:10px;
+            border:1px solid #e2e8f0;
+            border-radius:10px;
+        `;
+
+        const heading = document.createElement("strong");
+        heading.textContent = module.label;
+        moduleBox.appendChild(heading);
+
+        ACTIONS.forEach(action => {
+            const label = document.createElement("label");
+            label.style.cssText = `
+                display:flex;
+                align-items:center;
+                gap:7px;
+                margin-top:9px;
+                font-size:14px;
+                cursor:pointer;
+            `;
+
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.dataset.module = module.key;
+            checkbox.dataset.action = action.key;
+
+            checkbox.checked = getPermission(
+                employee.id,
+                module.key,
+                action.key
+            );
+
+            label.append(checkbox, document.createTextNode(action.label));
+            moduleBox.appendChild(label);
+        });
+
+        table.appendChild(moduleBox);
+    });
+
+    panel.appendChild(table);
+
+    const saveButton = document.createElement("button");
+    saveButton.type = "button";
+    saveButton.textContent = "ذخیره دسترسی‌ها";
+    saveButton.style.marginTop = "15px";
+
+    saveButton.onclick = () =>
+        saveEmployeePermissions(employee, panel, saveButton);
+
+    panel.appendChild(saveButton);
+
+    return panel;
 }
 
 function renderEmployees() {
@@ -82,13 +194,40 @@ function renderEmployees() {
         editButton.textContent = "ویرایش";
         editButton.onclick = () => editEmployee(employee);
 
+        const permissionButton = document.createElement("button");
+        permissionButton.type = "button";
+        permissionButton.textContent = "مدیریت دسترسی";
+
+        const permissionPanel = createPermissionPanel(employee);
+
+        permissionButton.onclick = () => {
+            const isOpen = permissionPanel.style.display !== "none";
+
+            permissionPanel.style.display =
+                isOpen ? "none" : "block";
+
+            permissionButton.textContent =
+                isOpen ? "مدیریت دسترسی" : "بستن دسترسی‌ها";
+        };
+
         const deleteButton = document.createElement("button");
         deleteButton.type = "button";
         deleteButton.textContent = "حذف";
         deleteButton.onclick = () => deleteEmployee(employee);
 
-        actions.append(editButton, deleteButton);
-        card.append(heading, details, actions);
+        actions.append(
+            editButton,
+            permissionButton,
+            deleteButton
+        );
+
+        card.append(
+            heading,
+            details,
+            actions,
+            permissionPanel
+        );
+
         employeeList.appendChild(card);
     });
 }
@@ -115,6 +254,34 @@ async function loadEmployees() {
     }
 
     employees = data || [];
+
+    const { data: permissionData, error: permissionError } =
+        await db
+            .from("pharmacy_employee_permissions")
+            .select("*")
+            .eq("pharmacy_id", PHARMACY_ID);
+
+    if (permissionError) {
+        console.error("خطا در دریافت دسترسی‌ها:", permissionError);
+
+        alert(
+            "فهرست کارکنان دریافت شد، اما دریافت دسترسی‌ها ناموفق بود. " +
+            "دسترسی‌های دیتابیس را بررسی کنید."
+        );
+
+        permissionsByEmployee = {};
+    } else {
+        permissionsByEmployee = {};
+
+        (permissionData || []).forEach(permission => {
+            if (!permissionsByEmployee[permission.employee_id]) {
+                permissionsByEmployee[permission.employee_id] = [];
+            }
+
+            permissionsByEmployee[permission.employee_id].push(permission);
+        });
+    }
+
     renderEmployees();
 }
 
@@ -255,6 +422,82 @@ async function deleteEmployee(employee) {
 
     alert("رکورد کارمند حذف شد.");
     await loadEmployees();
+}
+
+async function saveEmployeePermissions(employee, panel, button) {
+    button.disabled = true;
+    button.textContent = "در حال ذخیره...";
+
+    try {
+        const { data: sessionData, error: sessionError } =
+            await db.auth.getSession();
+
+        if (sessionError || !sessionData.session) {
+            throw new Error("نشست کاربری معتبر نیست. دوباره وارد شوید.");
+        }
+
+        const existingRows = getEmployeePermissions(employee.id);
+
+        for (const module of MODULES) {
+            const row = {
+                pharmacy_id: PHARMACY_ID,
+                employee_id: employee.id,
+                module: module.key
+            };
+
+            ACTIONS.forEach(action => {
+                const checkbox = panel.querySelector(
+                    `input[data-module="${module.key}"][data-action="${action.key}"]`
+                );
+
+                row[action.key] = checkbox ? checkbox.checked : false;
+            });
+
+            const existing = existingRows.find(
+                item => item.module === module.key
+            );
+
+            let result;
+
+            if (existing) {
+                result = await db
+                    .from("pharmacy_employee_permissions")
+                    .update({
+                        can_view: row.can_view,
+                        can_create: row.can_create,
+                        can_update: row.can_update,
+                        can_delete: row.can_delete
+                    })
+                    .eq("id", existing.id)
+                    .eq("pharmacy_id", PHARMACY_ID)
+                    .eq("employee_id", employee.id);
+            } else {
+                result = await db
+                    .from("pharmacy_employee_permissions")
+                    .insert(row);
+            }
+
+            if (result.error) {
+                throw result.error;
+            }
+        }
+
+        alert("دسترسی‌های " + employee.name + " ذخیره شد.");
+        await loadEmployees();
+
+    } catch (error) {
+        console.error("خطا در ذخیره دسترسی‌ها:", error);
+
+        alert(
+            "ذخیره دسترسی‌ها ناموفق بود.\n" +
+            (error.message || "خطای نامشخص") +
+            "\n\nسیاست‌های RLS جدول pharmacy_employee_permissions را بررسی کنید."
+        );
+
+    } finally {
+        button.disabled = false;
+        button.textContent = "ذخیره دسترسی‌ها";
+    }
 }
 
 form.addEventListener("submit", createEmployee);
