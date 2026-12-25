@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -331,7 +332,7 @@ function getFriendlyError(error) {
     return text;
 }
 
-// بررسی نقش کاربر و انتقال به پنل مربوطه
+// تشخیص مستقیم نقش کاربر از دیتابیس، بدون Edge Function
 async function finishLogin() {
     const {
         data: sessionData,
@@ -347,53 +348,62 @@ async function finishLogin() {
         return;
     }
 
-    const response = await fetch(
-        `${PROJECT_URL}/functions/v1/resolve-login-role`,
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "apikey": ANON_KEY,
-                "Authorization": `Bearer ${session.access_token}`
-            },
-            body: JSON.stringify({})
-        }
-    );
+    const userId = session.user.id;
 
-    let result;
+    // بررسی عضویت مدیر
+    const {
+        data: manager,
+        error: managerError
+    } = await supabaseClient
+        .from("pharmacy_members")
+        .select("id, pharmacy_id, role")
+        .eq("user_id", userId)
+        .limit(1)
+        .maybeSingle();
 
-    try {
-        result = await response.json();
-    } catch {
-        throw new Error("پاسخ سرور قابل خواندن نیست.");
-    }
-
-    if (!response.ok) {
+    if (managerError) {
         throw new Error(
-            result.error || "اجازه ورود به سامانه وجود ندارد."
+            "بررسی دسترسی مدیر ناموفق بود: " + managerError.message
         );
     }
 
-    clearPending();
-
-    if (result.role === "manager") {
+    if (manager) {
+        clearPending();
         showMessage("ورود مدیر موفق بود. در حال انتقال...", true);
         window.location.replace("dashboard.html");
         return;
     }
 
-    if (result.role === "employee") {
+    // بررسی پروفایل کارمند
+    const {
+        data: employee,
+        error: employeeError
+    } = await supabaseClient
+        .from("pharmacy_employees")
+        .select("id, pharmacy_id, name, username, role, shift, phone, is_active")
+        .eq("auth_user_id", userId)
+        .maybeSingle();
+
+    if (employeeError) {
+        throw new Error(
+            "بررسی دسترسی کارمند ناموفق بود: " + employeeError.message
+        );
+    }
+
+    if (employee) {
+        if (!employee.is_active) {
+            await supabaseClient.auth.signOut();
+            throw new Error("حساب کاربری شما غیرفعال است.");
+        }
+
+        clearPending();
         showMessage("ورود کارمند موفق بود. در حال انتقال...", true);
         window.location.replace("employee-dashboard.html");
         return;
     }
 
-    if (result.role === "setup") {
-        showSetup();
-        return;
-    }
-
-    throw new Error("نوع حساب کاربری مشخص نیست.");
+    // حسابی که هنوز داروخانه ندارد
+    showSetup();
 }
 
 // ساخت داروخانه برای مدیر
@@ -500,7 +510,7 @@ registerForm.addEventListener("submit", async event => {
     }
 });
 
-// ورود مشترک مدیر و کارمند
+// ورود مدیر یا کارمند
 loginForm.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -604,9 +614,6 @@ async function initialize() {
             }
         );
 
-        // مهم:
-        // در شروع صفحه، کاربر را خودکار به پنل قبلی نفرست.
-        // ابتدا فرم ورود را نشان بده تا بتواند حساب مدیر یا کارمند را انتخاب کند.
         showLogin();
 
     } catch (error) {
