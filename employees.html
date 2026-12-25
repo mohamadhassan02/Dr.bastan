@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مدیریت کارکنان</title>
+    <link rel="stylesheet" href="tasks.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div>
+        <h1>مدیریت کارکنان</h1>
+        <p>ثبت و مدیریت اطلاعات کارکنان داروخانه</p>
+    </div>
+    <a href="dashboard.html" class="back">بازگشت به داشبورد</a>
+</header>
+
+<main class="container">
+
+    <section class="welcome">
+        <h2>پنل مدیریت کارکنان 👥</h2>
+        <p>اطلاعات و برنامه کاری کارکنان را مدیریت کنید.</p>
+    </section>
+
+    <section class="summary">
+        <div class="summary-card">
+            <span>👥</span>
+            <p>تعداد کارکنان</p>
+            <strong id="employeeTotal">۰</strong>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>➕ ثبت کارمند جدید</h2>
+
+        <form id="employeeForm">
+
+            <label for="employeeName">نام و نام خانوادگی</label>
+            <input id="employeeName" type="text"
+                   placeholder="نام کارمند" required>
+
+            <div class="form-grid">
+                <div>
+                    <label for="employeeRole">سمت</label>
+                    <select id="employeeRole">
+                        <option value="داروساز">داروساز</option>
+                        <option value="تکنسین داروخانه">تکنسین داروخانه</option>
+                        <option value="صندوقدار">صندوقدار</option>
+                        <option value="مسئول فنی">مسئول فنی</option>
+                        <option value="سایر">سایر</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="employeeShift">شیفت کاری</label>
+                    <select id="employeeShift">
+                        <option value="صبح">صبح</option>
+                        <option value="عصر">عصر</option>
+                        <option value="شب">شب</option>
+                        <option value="چرخشی">چرخشی</option>
+                    </select>
+                </div>
+            </div>
+
+            <label for="employeePhone">شماره تماس</label>
+            <input id="employeePhone" type="tel"
+                   placeholder="شماره تماس کارمند">
+
+            <button type="submit">ثبت کارمند</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>📋 فهرست کارکنان</h2>
+
+        <input id="employeeSearch" type="text"
+               placeholder="جست‌وجوی نام کارمند...">
+
+        <div id="employeeList">
+            <p class="empty">هنوز کارمندی ثبت نشده است.</p>
+        </div>
+    </section>
+
+</main>
+
+<script src="employees.js"></script>
+</body>
+</html>
