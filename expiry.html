@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مدیریت انقضای داروها</title>
+    <link rel="stylesheet" href="tasks.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div>
+        <h1>مدیریت انقضای داروها</h1>
+        <p>ثبت و پیگیری تاریخ انقضای داروها</p>
+    </div>
+    <a href="dashboard.html" class="back">بازگشت به داشبورد</a>
+</header>
+
+<main class="container">
+
+    <section class="welcome">
+        <h2>یادآوری تاریخ انقضا 💊</h2>
+        <p>داروهای نزدیک به انقضا را به‌موقع شناسایی و پیگیری کنید.</p>
+    </section>
+
+    <section class="summary">
+        <div class="summary-card">
+            <span>💊</span>
+            <p>کل داروهای ثبت‌شده</p>
+            <strong id="expiryTotal">۰</strong>
+        </div>
+
+        <div class="summary-card">
+            <span>⚠️</span>
+            <p>نزدیک به انقضا</p>
+            <strong id="expiryWarning">۰</strong>
+        </div>
+
+        <div class="summary-card">
+            <span>❗</span>
+            <p>منقضی‌شده</p>
+            <strong id="expiryExpired">۰</strong>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>➕ ثبت داروی جدید</h2>
+
+        <form id="expiryForm">
+
+            <label for="medicineName">نام دارو</label>
+            <input id="medicineName" type="text"
+                   placeholder="مثلاً استامینوفن" required>
+
+            <div class="form-grid">
+                <div>
+                    <label for="medicineExpiry">تاریخ انقضا</label>
+                    <input id="medicineExpiry" type="date" required>
+                </div>
+
+                <div>
+                    <label for="warningDays">هشدار چند روز قبل؟</label>
+                    <select id="warningDays">
+                        <option value="30">۳۰ روز</option>
+                        <option value="60">۶۰ روز</option>
+                        <option value="90">۹۰ روز</option>
+                        <option value="180">۱۸۰ روز</option>
+                    </select>
+                </div>
+            </div>
+
+            <button type="submit">ثبت دارو</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>📋 فهرست تاریخ انقضا</h2>
+
+        <input id="expirySearch" type="text"
+               placeholder="جست‌وجوی نام دارو...">
+
+        <div id="expiryList">
+            <p class="empty">هنوز دارویی ثبت نشده است.</p>
+        </div>
+    </section>
+
+</main>
+
+<script src="expiry.js"></script>
+</body>
+</html>
