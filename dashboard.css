@@ -1,0 +1,300 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Tahoma, sans-serif;
+    background: #f3f7fc;
+    color: #26364a;
+}
+
+.dashboard {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* منوی کناری */
+.sidebar {
+    width: 260px;
+    background: #ffffff;
+    padding: 25px 18px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 3px 0 20px rgba(30, 80, 130, 0.06);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 5px 8px 30px;
+    border-bottom: 1px solid #edf1f7;
+}
+
+.brand-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    background: #1769aa;
+    color: white;
+    display: grid;
+    place-items: center;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+.brand h2 {
+    color: #1769aa;
+    font-size: 21px;
+}
+
+.brand small {
+    color: #8493a7;
+    font-size: 10px;
+}
+
+nav {
+    margin-top: 25px;
+}
+
+nav a {
+    display: block;
+    text-decoration: none;
+    color: #64748b;
+    padding: 15px 13px;
+    border-radius: 11px;
+    margin-bottom: 7px;
+    font-size: 14px;
+    transition: 0.2s;
+}
+
+nav a:hover,
+nav a.active {
+    background: #eaf3ff;
+    color: #1769aa;
+    font-weight: bold;
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+    color: #a0aec0;
+    font-size: 11px;
+    padding: 15px 8px;
+}
+
+/* محتوای اصلی */
+.main-content {
+    flex: 1;
+    padding: 30px;
+    min-width: 0;
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+}
+
+.topbar h1 {
+    font-size: 25px;
+    color: #26364a;
+}
+
+.topbar p {
+    color: #8a99ad;
+    font-size: 13px;
+    margin-top: 8px;
+}
+
+.profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.avatar {
+    width: 43px;
+    height: 43px;
+    background: #dcecff;
+    color: #1769aa;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 19px;
+    font-weight: bold;
+}
+
+.profile strong,
+.profile small {
+    display: block;
+}
+
+.profile strong {
+    font-size: 13px;
+}
+
+.profile small {
+    color: #8a99ad;
+    margin-top: 5px;
+    font-size: 11px;
+}
+
+/* بخش خوشامدگویی */
+.welcome {
+    background: linear-gradient(110deg, #1769aa, #3997d8);
+    color: white;
+    border-radius: 20px;
+    padding: 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+    box-shadow: 0 8px 22px rgba(23, 105, 170, 0.15);
+}
+
+.welcome h2 {
+    font-size: 22px;
+    margin-bottom: 12px;
+}
+
+.welcome p {
+    font-size: 13px;
+    opacity: 0.9;
+}
+
+.welcome-icon {
+    font-size: 50px;
+    opacity: 0.9;
+}
+
+/* کارت‌های آماری */
+.stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    margin-bottom: 25px;
+}
+
+.stat-card {
+    background: white;
+    padding: 23px;
+    border-radius: 17px;
+    box-shadow: 0 4px 15px rgba(30, 80, 130, 0.04);
+    border: 1px solid #edf2f8;
+}
+
+.stat-card span {
+    font-size: 26px;
+}
+
+.stat-card p {
+    color: #8998aa;
+    font-size: 12px;
+    margin: 15px 0 10px;
+}
+
+.stat-card h2 {
+    color: #1769aa;
+    font-size: 25px;
+}
+
+/* پنل‌های داشبورد */
+.content-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+}
+
+.panel {
+    background: white;
+    min-height: 175px;
+    padding: 23px;
+    border-radius: 17px;
+    border: 1px solid #edf2f8;
+    box-shadow: 0 4px 15px rgba(30, 80, 130, 0.04);
+}
+
+.panel h3 {
+    color: #34445a;
+    font-size: 15px;
+    padding-bottom: 17px;
+    border-bottom: 1px solid #edf1f7;
+}
+
+.empty {
+    color: #a0adbd;
+    font-size: 12px;
+    text-align: center;
+    padding-top: 35px;
+}
+
+/* نمایش در گوشی و تبلت */
+@media (max-width: 1000px) {
+    .sidebar {
+        width: 220px;
+    }
+
+    .stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 650px) {
+    .dashboard {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        width: 100%;
+        padding: 15px;
+    }
+
+    .brand {
+        padding-bottom: 15px;
+    }
+
+    nav {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 5px;
+        margin-top: 15px;
+    }
+
+    nav a {
+        margin: 0;
+        font-size: 11px;
+        padding: 12px 8px;
+    }
+
+    .sidebar-bottom {
+        display: none;
+    }
+
+    .main-content {
+        padding: 17px;
+    }
+
+    .topbar h1 {
+        font-size: 19px;
+    }
+
+    .welcome {
+        padding: 20px;
+    }
+
+    .welcome h2 {
+        font-size: 17px;
+    }
+
+    .welcome-icon {
+        font-size: 35px;
+    }
+
+    .content-grid {
+        grid-template-columns: 1fr;
+    }
+}
