@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101b32">
+<title>خروجی اطلاعات داروخانه</title>
+
+<link rel="stylesheet" href="dashboard.css">
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<style>
+.export-container {
+    max-width: 900px;
+    margin: 35px auto;
+}
+
+.export-panel {
+    background: white;
+    padding: 28px;
+    border-radius: 18px;
+    margin-bottom: 25px;
+    box-shadow: 0 5px 25px rgba(0,0,0,.06);
+}
+
+.export-panel h2 {
+    color: #17243d;
+    margin-top: 0;
+}
+
+.export-panel p {
+    color: #68758a;
+    line-height: 2;
+}
+
+.export-btn {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    border-radius: 10px;
+    color: white;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 15px;
+}
+
+.excel-btn {
+    background: #198754;
+}
+
+.excel-btn:hover {
+    background: #12683f;
+}
+
+.pdf-btn {
+    background: #b83b3b;
+}
+
+.pdf-btn:hover {
+    background: #922c2c;
+}
+
+.message {
+    margin-top: 15px;
+    padding: 12px;
+    border-radius: 9px;
+    display: none;
+    line-height: 1.8;
+}
+
+.success {
+    display: block;
+    color: #176b3a;
+    background: #e8f7ed;
+}
+
+.error {
+    display: block;
+    color: #a52c2c;
+    background: #fdecec;
+}
+
+.back-link {
+    display: inline-block;
+    margin-top: 15px;
+    color: #c49a45;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+@media print {
+    body {
+        background: white !important;
+    }
+
+    .no-print {
+        display: none !important;
+    }
+
+    .print-area {
+        display: block !important;
+    }
+
+    .print-section {
+        page-break-inside: avoid;
+        margin-bottom: 30px;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+    }
+
+    th, td {
+        border: 1px solid #999;
+        padding: 7px;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
+    th {
+        background: #eee !important;
+    }
+
+    h1, h2 {
+        color: #111;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="dashboard">
+
+<aside class="sidebar no-print">
+    <div class="brand">
+        <div class="brand-icon">م</div>
+        <div>
+            <h2>مدیریت</h2>
+            <small>سامانه مدیریت داروخانه</small>
+        </div>
+    </div>
+
+    <nav>
+        <a href="dashboard.html">🏠 داشبورد</a>
+        <a href="tasks.html">📋 وظایف من</a>
+        <a href="employees.html">👥 مدیریت کارکنان</a>
+        <a href="expiry.html">💊 انقضای داروها</a>
+        <a href="orders.html">📦 کسری و سفارش دارو</a>
+        <a href="notes.html">📝 دفترچه یادداشت</a>
+        <a href="Settings.html">⚙️ تنظیمات</a>
+        <a href="Backup.html">💾 پشتیبان‌گیری</a>
+        <a class="active" href="Export.html">📄 خروجی اطلاعات</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+        <span>نسخه اولیه نرم‌افزار</span>
+    </div>
+</aside>
+
+<main class="main-content">
+
+<header class="topbar no-print">
+    <div>
+        <h1>خروجی اطلاعات</h1>
+        <p>دریافت گزارش‌های PDF و Excel</p>
+    </div>
+</header>
+
+<section class="export-container no-print">
+
+    <div class="export-panel">
+        <h2>📊 خروجی Excel</h2>
+
+        <p>
+            اطلاعات بخش‌های مختلف داروخانه را در یک فایل
+            Excel با چند برگه جداگانه دریافت کنید.
+        </p>
+
+        <button class="export-btn excel-btn" id="excelBtn">
+            دریافت فایل Excel
+        </button>
+
+        <div id="excelMessage" class="message"></div>
+    </div>
+
+    <div class="export-panel">
+        <h2>📄 خروجی PDF</h2>
+
+        <p>
+            گزارش اطلاعات داروخانه را به شکل جدول آماده چاپ
+            دریافت کنید. در پنجره چاپ، گزینه Save as PDF را انتخاب کنید.
+        </p>
+
+        <button class="export-btn pdf-btn" id="pdfBtn">
+            دریافت گزارش PDF
+        </button>
+
+        <div id="pdfMessage" class="message"></div>
+    </div>
+
+    <a href="dashboard.html" class="back-link">
+        ← بازگشت به داشبورد
+    </a>
+
+</section>
+
+<section id="printArea" class="print-area" style="display:none"></section>
+
+</main>
+</div>
+
+<script>
+(function () {
+
+    const sections = [
+        {
+            name: "کارکنان",
+            key: "pharmacy_employees_v1"
+        },
+        {
+            name: "وظایف",
+            key: "pharmacy_tasks_v1"
+        },
+        {
+            name: "سفارش دارو",
+            key: "pharmacy_orders_v1"
+        },
+        {
+            name: "انقضای داروها",
+            key: "pharmacy_expiry_v1"
+        },
+        {
+            name: "یادداشت‌ها",
+            key: "pharmacy_notes_v1"
+        }
+    ];
+
+    const labels = {
+        id: "شناسه",
+        name: "نام",
+        title: "عنوان",
+        description: "توضیحات",
+        role: "سمت",
+        shift: "شیفت",
+        phone: "شماره تماس",
+        quantity: "تعداد",
+        supplier: "تأمین‌کننده",
+        status: "وضعیت",
+        expiry: "تاریخ انقضا",
+        warningDays: "روزهای هشدار",
+        date: "تاریخ",
+        person: "مسئول",
+        type: "نوع",
+        priority: "اولویت",
+        done: "انجام شده",
+        createdAt: "تاریخ ثبت",
+        updatedAt: "تاریخ ویرایش"
+    };
+
+    function readData(key) {
+        try {
+            const value = JSON.parse(
+                localStorage.getItem(key) || "[]"
+            );
+
+            if (key === "pharmacy_profile_v1") {
+                return value && typeof value === "object"
+                    ? value
+                    : {};
+            }
+
+            return Array.isArray(value) ? value : [];
+
+        } catch (error) {
+            return [];
+        }
+    }
+
+    function getRows(section) {
+        const data = readData(section.key);
+
+        return data.map(function (item) {
+            const row = {};
+
+            Object.keys(item).forEach(function (key) {
+                if (key === "id") return;
+
+                const label = labels[key] || key;
+                let value = item[key];
+
+                if (typeof value === "boolean") {
+                    value = value ? "بله" : "خیر";
+                }
+
+                if (value === null || value === undefined) {
+                    value = "";
+                }
+
+                if (typeof value === "object") {
+                    value = JSON.stringify(value);
+                }
+
+                row[label] = value;
+            });
+
+            return row;
+        });
+    }
+
+    function showMessage(elementId, text, type) {
+        const element = document.getElementById(elementId);
+        element.textContent = text;
+        element.className = "message " + type;
+    }
+
+    function getPharmacyName() {
+        const profile = readData("pharmacy_profile_v1");
+        return profile.pharmacyName || "داروخانه";
+    }
+
+    // خروجی Excel
+    document.getElementById("excelBtn")
+        .addEventListener("click", function () {
+
+        try {
+
+            if (typeof XLSX === "undefined") {
+                throw new Error(
+                    "کتابخانه Excel بارگذاری نشده است. اینترنت را بررسی کنید."
+                );
+            }
+
+            const workbook = XLSX.utils.book_new();
+
+            sections.forEach(function (section) {
+
+                const rows = getRows(section);
+
+                const worksheet = rows.length
+                    ? XLSX.utils.json_to_sheet(rows)
+                    : XLSX.utils.aoa_to_sheet([
+                        ["اطلاعاتی ثبت نشده است"]
+                    ]);
+
+                worksheet["!cols"] = [
+                    { wch: 22 },
+                    { wch: 25 },
+                    { wch: 25 },
+                    { wch: 18 },
+                    { wch: 18 },
+                    { wch: 18 }
+                ];
+
+                XLSX.utils.book_append_sheet(
+                    workbook,
+                    worksheet,
+                    section.name
+                );
+
+            });
+
+            const profile = readData("pharmacy_profile_v1");
+
+            const profileRows = [
+                {
+                    "نام داروخانه": profile.pharmacyName || "",
+                    "نام مدیر": profile.managerName || ""
+                }
+            ];
+
+            const profileSheet =
+                XLSX.utils.json_to_sheet(profileRows);
+
+            XLSX.utils.book_append_sheet(
+                workbook,
+                profileSheet,
+                "اطلاعات داروخانه"
+            );
+
+            const date = new Date().toISOString().slice(0, 10);
+
+            XLSX.writeFile(
+                workbook,
+                "pharmacy-report-" + date + ".xlsx"
+            );
+
+            showMessage(
+                "excelMessage",
+                "فایل Excel با موفقیت آماده شد.",
+                "success"
+            );
+
+        } catch (error) {
+
+            console.error(error);
+
+            showMessage(
+                "excelMessage",
+                error.message || "خطا در ساخت فایل Excel.",
+                "error"
+            );
+
+        }
+
+    });
+
+    // ساخت گزارش PDF از طریق چاپ مرورگر
+    document.getElementById("pdfBtn")
+        .addEventListener("click", function () {
+
+        try {
+
+            const profile = readData("pharmacy_profile_v1");
+            const pharmacyName =
+                profile.pharmacyName || "داروخانه";
+
+            const managerName =
+                profile.managerName || "مدیر";
+
+            const date = new Date().toLocaleDateString("fa-IR");
+
+            function escapeHTML(value) {
+                return String(value)
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#039;");
+            }
+
+            let html = `
+                <div dir="rtl" style="font-family:Tahoma,sans-serif">
+                    <h1 style="text-align:center">
+                        گزارش اطلاعات ${escapeHTML(pharmacyName)}
+                    </h1>
+                    <p>نام مدیر: ${escapeHTML(managerName)}</p>
+                    <p>تاریخ گزارش: ${escapeHTML(date)}</p>
+                    <hr>
+            `;
+
+            sections.forEach(function (section) {
+
+                const rows = getRows(section);
+
+                html += `
+                    <div class="print-section">
+                    <h2>${escapeHTML(section.name)}</h2>
+                `;
+
+                if (!rows.length) {
+                    html += "<p>اطلاعاتی ثبت نشده است.</p>";
+                } else {
+
+                    const columns = Object.keys(rows[0]);
+
+                    html += "<table><thead><tr>";
+
+                    columns.forEach(function (column) {
+                        html += "<th>" +
+                            escapeHTML(column) +
+                            "</th>";
+                    });
+
+                    html += "</tr></thead><tbody>";
+
+                    rows.forEach(function (row) {
+
+                        html += "<tr>";
+
+                        columns.forEach(function (column) {
+                            html += "<td>" +
+                                escapeHTML(row[column] ?? "") +
+                                "</td>";
+                        });
+
+                        html += "</tr>";
+
+                    });
+
+                    html += "</tbody></table>";
+                }
+
+                html += "</div>";
+
+            });
+
+            html += "</div>";
+
+            const printArea =
+                document.getElementById("printArea");
+
+            printArea.innerHTML = html;
+            printArea.style.display = "block";
+
+            window.print();
+
+            printArea.style.display = "none";
+
+        } catch (error) {
+
+            console.error(error);
+
+            showMessage(
+                "pdfMessage",
+                "خطا در آماده‌سازی گزارش PDF.",
+                "error"
+            );
+
+        }
+
+    });
+
+})();
+</script>
+
+</body>
+</html>
