@@ -1,5 +1,6 @@
 
 const EMPLOYEE_KEY = "pharmacy_employees_v1";
+const PHARMACY_ID = 1;
 
 let employees = [];
 
@@ -29,10 +30,6 @@ function normalizeText(value) {
         .toLowerCase()
         .replace(/ي/g, "ی")
         .replace(/ك/g, "ک");
-}
-
-function saveEmployees() {
-    localStorage.setItem(EMPLOYEE_KEY, JSON.stringify(employees));
 }
 
 function renderEmployees() {
@@ -108,6 +105,7 @@ async function loadEmployees() {
     const { data, error } = await db
         .from("pharmacy_employees")
         .select("*")
+        .eq("pharmacy_id", PHARMACY_ID)
         .order("id", { ascending: false });
 
     if (error) {
@@ -124,57 +122,81 @@ async function createEmployee(event) {
     event.preventDefault();
 
     const name = nameInput.value.trim();
-    const username = prompt("نام کاربری کارمند را وارد کنید:");
-    if (username === null) return;
 
-    const password = prompt("رمز عبور کارمند را وارد کنید:");
-    if (password === null) return;
-
-    if (!name || !username.trim() || password.length < 6) {
-        alert("نام، نام کاربری و رمز حداقل ۶ کاراکتری لازم است.");
+    if (!name) {
+        alert("نام کارمند را وارد کنید.");
         return;
     }
 
-    const { data: sessionData } = await db.auth.getSession();
+    const username = prompt("نام کاربری کارمند:");
+    if (username === null) return;
 
-    if (!sessionData.session) {
+    const normalizedUsername = username.trim().toLowerCase();
+
+    if (!/^[a-z0-9._-]{3,30}$/.test(normalizedUsername)) {
+        alert("نام کاربری باید ۳ تا ۳۰ کاراکتر انگلیسی، عدد یا نقطه باشد.");
+        return;
+    }
+
+    const password = prompt("رمز عبور کارمند:");
+    if (password === null) return;
+
+    if (password.length < 6) {
+        alert("رمز عبور باید حداقل ۶ کاراکتر باشد.");
+        return;
+    }
+
+    const { data: sessionData, error: sessionError } =
+        await db.auth.getSession();
+
+    if (sessionError || !sessionData.session) {
         alert("ابتدا وارد حساب مدیر شوید.");
         return;
     }
 
-    const response = await fetch(
-        config.url + "/functions/v1/create-employee-account",
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "apikey": config.anonKey,
-                "Authorization":
-                    "Bearer " + sessionData.session.access_token
-            },
-            body: JSON.stringify({
-                name,
-                username: username.trim().toLowerCase(),
-                password,
-                role: roleInput.value,
-                shift: shiftInput.value,
-                phone: phoneInput.value.trim()
-            })
+    try {
+        const response = await fetch(
+            config.url + "/functions/v1/create-employee-account",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "apikey": config.anonKey,
+                    "Authorization":
+                        "Bearer " + sessionData.session.access_token
+                },
+                body: JSON.stringify({
+                    pharmacy_id: PHARMACY_ID,
+                    name,
+                    username: normalizedUsername,
+                    password,
+                    role: roleInput.value,
+                    shift: shiftInput.value,
+                    phone: phoneInput.value.trim()
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            console.error(result);
+            alert(result.error || "ساخت حساب کارمند ناموفق بود.");
+            return;
         }
-    );
 
-    const result = await response.json();
+        alert(
+            "حساب کارمند ساخته شد.\nنام کاربری: " +
+            normalizedUsername
+        );
 
-    if (!response.ok || !result.success) {
-        console.error(result);
-        alert(result.error || "ساخت حساب کارمند ناموفق بود.");
-        return;
+        form.reset();
+        await loadEmployees();
+
+    } catch (error) {
+        console.error(error);
+        alert("ارتباط با سرور برقرار نشد.");
     }
-
-    alert("حساب کارمند با موفقیت ساخته شد.");
-
-    form.reset();
-    await loadEmployees();
 }
 
 async function editEmployee(employee) {
@@ -187,7 +209,10 @@ async function editEmployee(employee) {
     const shift = prompt("شیفت:", employee.shift);
     if (shift === null) return;
 
-    const phone = prompt("شماره تماس:", employee.phone || "");
+    const phone = prompt(
+        "شماره تماس:",
+        employee.phone || ""
+    );
     if (phone === null) return;
 
     const { error } = await db
@@ -198,7 +223,8 @@ async function editEmployee(employee) {
             shift: shift.trim(),
             phone: phone.trim()
         })
-        .eq("id", employee.id);
+        .eq("id", employee.id)
+        .eq("pharmacy_id", PHARMACY_ID);
 
     if (error) {
         console.error(error);
@@ -206,17 +232,20 @@ async function editEmployee(employee) {
         return;
     }
 
+    alert("اطلاعات ویرایش شد.");
     await loadEmployees();
 }
 
 async function deleteEmployee(employee) {
-    if (!confirm("آیا از حذف این کارمند مطمئن هستید؟")) return;
+    if (!confirm("آیا از حذف این کارمند مطمئن هستید؟")) {
+        return;
+    }
 
-    // حذف فقط رکورد کارمند؛ حساب Auth حذف نمی‌شود.
     const { error } = await db
         .from("pharmacy_employees")
         .delete()
-        .eq("id", employee.id);
+        .eq("id", employee.id)
+        .eq("pharmacy_id", PHARMACY_ID);
 
     if (error) {
         console.error(error);
@@ -224,6 +253,7 @@ async function deleteEmployee(employee) {
         return;
     }
 
+    alert("رکورد کارمند حذف شد.");
     await loadEmployees();
 }
 
