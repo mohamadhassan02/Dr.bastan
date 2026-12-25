@@ -1,0 +1,77 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>یادداشت‌های مدیریتی</title>
+    <link rel="stylesheet" href="tasks.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div>
+        <h1>یادداشت‌های مدیریتی</h1>
+        <p>ثبت و پیگیری نکات مهم داروخانه</p>
+    </div>
+    <a href="dashboard.html" class="back">بازگشت به داشبورد</a>
+</header>
+
+<main class="container">
+
+    <section class="welcome">
+        <h2>دفتر یادداشت مدیریت 👋</h2>
+        <p>تصمیم‌ها، نکات و پیگیری‌های مهم را اینجا ثبت کن.</p>
+    </section>
+
+    <section class="panel">
+        <h2>➕ ثبت یادداشت جدید</h2>
+
+        <form id="noteForm">
+            <label for="noteTitle">عنوان یادداشت</label>
+            <input id="noteTitle" type="text"
+                   placeholder="مثلاً نکات جلسه کارکنان" required>
+
+            <label for="noteText">متن یادداشت</label>
+            <textarea id="noteText"
+                      placeholder="متن یادداشت را وارد کن..."
+                      required></textarea>
+
+            <div class="form-grid">
+                <div>
+                    <label for="noteCategory">موضوع</label>
+                    <select id="noteCategory">
+                        <option value="مدیریتی">مدیریتی</option>
+                        <option value="کارکنان">کارکنان</option>
+                        <option value="مالی">مالی</option>
+                        <option value="پیگیری">پیگیری</option>
+                        <option value="سایر">سایر</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="noteDate">تاریخ</label>
+                    <input id="noteDate" type="date" required>
+                </div>
+            </div>
+
+            <button type="submit">ذخیره یادداشت</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>📌 یادداشت‌های ثبت‌شده</h2>
+
+        <input id="noteSearch" type="text"
+               placeholder="جست‌وجو در یادداشت‌ها...">
+
+        <div id="noteList">
+            <p class="empty">هنوز یادداشتی ثبت نشده است.</p>
+        </div>
+    </section>
+
+</main>
+
+<script src="notes.js"></script>
+</body>
+</html>
