@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -131,20 +130,18 @@
     <div class="logo">💊</div>
 
     <h1>مدیریت داروخانه</h1>
+
     <p class="subtitle" id="subtitle">
-        سامانه مدیریت و کنترل داروخانه
+        ورود مدیر یا کارمند داروخانه
     </p>
 
-    <!-- ثبت‌نام مدیر -->
     <form id="registerForm" class="hidden">
 
         <label for="pharmacyName">نام داروخانه</label>
-        <input id="pharmacyName" required
-               placeholder="نام داروخانه">
+        <input id="pharmacyName" required placeholder="نام داروخانه">
 
         <label for="managerName">نام و نام خانوادگی مدیر</label>
-        <input id="managerName" required
-               placeholder="نام مدیر">
+        <input id="managerName" required placeholder="نام مدیر">
 
         <label for="registerEmail">ایمیل</label>
         <input id="registerEmail" type="email" required
@@ -162,21 +159,23 @@
             ثبت‌نام داروخانه
         </button>
 
-        <button class="secondary" type="button"
-                id="showLoginButton">
+        <button class="secondary" type="button" id="showLoginButton">
             قبلاً ثبت‌نام کرده‌ام
         </button>
     </form>
 
-    <!-- ورود مشترک مدیر و کارمند -->
-    <form id="loginForm" class="hidden">
+    <form id="loginForm">
 
-        <label for="loginEmail">ایمیل مدیر یا نام کاربری کارمند</label>
+        <label for="loginEmail">
+            ایمیل مدیر یا نام کاربری کارمند
+        </label>
+
         <input id="loginEmail" type="text" required
                autocomplete="username"
                placeholder="ایمیل مدیر یا نام کاربری کارمند">
 
         <label for="loginPassword">رمز عبور</label>
+
         <input id="loginPassword" type="password"
                required autocomplete="current-password"
                placeholder="رمز عبور">
@@ -191,7 +190,6 @@
         </button>
     </form>
 
-    <!-- تکمیل اطلاعات داروخانه مدیر -->
     <form id="setupForm" class="hidden">
 
         <label for="setupPharmacyName">نام داروخانه</label>
@@ -210,7 +208,7 @@
     <div id="message" class="message"></div>
 
     <p class="notice">
-        سامانه مدیریت داروخانه
+        سامانه مدیریت داروخانه Dr.bastan
     </p>
 </div>
 
@@ -326,14 +324,14 @@ function getFriendlyError(error) {
         return "این ایمیل قبلاً ثبت‌نام کرده است. وارد شوید.";
     }
 
-    if (lower.includes("already connected")) {
-        return "این حساب قبلاً به داروخانه متصل شده است.";
+    if (lower.includes("failed to fetch")) {
+        return "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.";
     }
 
     return text;
 }
 
-// تشخیص مدیر یا کارمند از طریق تابع منتشرشده در Arianet
+// بررسی نقش کاربر و انتقال به پنل مربوطه
 async function finishLogin() {
     const {
         data: sessionData,
@@ -371,7 +369,6 @@ async function finishLogin() {
     }
 
     if (!response.ok) {
-        await supabaseClient.auth.signOut();
         throw new Error(
             result.error || "اجازه ورود به سامانه وجود ندارد."
         );
@@ -381,13 +378,13 @@ async function finishLogin() {
 
     if (result.role === "manager") {
         showMessage("ورود مدیر موفق بود. در حال انتقال...", true);
-        window.location.href = "dashboard.html";
+        window.location.replace("dashboard.html");
         return;
     }
 
     if (result.role === "employee") {
         showMessage("ورود کارمند موفق بود. در حال انتقال...", true);
-        window.location.href = "employee-dashboard.html";
+        window.location.replace("employee-dashboard.html");
         return;
     }
 
@@ -435,7 +432,7 @@ async function createPharmacy(pharmacyName, managerName) {
         true
     );
 
-    window.location.href = "dashboard.html";
+    window.location.replace("dashboard.html");
 }
 
 // ثبت‌نام مدیر
@@ -521,7 +518,6 @@ loginForm.addEventListener("submit", async event => {
         return;
     }
 
-    // مدیر با ایمیل و کارمند با نام کاربری وارد می‌شود.
     let emailForLogin;
 
     if (loginValue.includes("@")) {
@@ -590,8 +586,8 @@ document.getElementById("showRegisterButton")
 // راه‌اندازی صفحه
 async function initialize() {
     if (!window.supabase || !ANON_KEY) {
-        showRegister();
-        showMessage("کلید اتصال آریانت تنظیم نشده است.");
+        showLogin();
+        showMessage("کتابخانه یا کلید اتصال تنظیم نشده است.");
         return;
     }
 
@@ -608,21 +604,13 @@ async function initialize() {
             }
         );
 
-        const {
-            data,
-            error
-        } = await supabaseClient.auth.getSession();
-
-        if (error) throw error;
-
-        if (data.session) {
-            await finishLogin();
-        } else {
-            showRegister();
-        }
+        // مهم:
+        // در شروع صفحه، کاربر را خودکار به پنل قبلی نفرست.
+        // ابتدا فرم ورود را نشان بده تا بتواند حساب مدیر یا کارمند را انتخاب کند.
+        showLogin();
 
     } catch (error) {
-        showRegister();
+        showLogin();
         showMessage(getFriendlyError(error));
     }
 }
@@ -631,7 +619,7 @@ async function initialize() {
 if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
         navigator.serviceWorker.register("./service-worker.js")
-            .catch(error => console.error(error));
+            .catch(error => console.error("Service Worker:", error));
     });
 }
 
