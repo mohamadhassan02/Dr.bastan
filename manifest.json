@@ -1,0 +1,14 @@
+
+{
+  "name": "مدیریت داروخانه",
+  "short_name": "داروخانه",
+  "description": "سامانه مدیریت داروخانه",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f5f9",
+  "theme_color": "#101b32"
+}
