@@ -82,9 +82,9 @@
             </div>
 
             <div class="stat-card">
-                <span>💊</span>
-                <p>هشدار انقضا</p>
-                <h2>۰</h2>
+                <span>👥</span>
+                <p>کارکنان ثبت‌شده</p>
+                <h2 id="totalEmployees">۰</h2>
             </div>
 
         </section>
@@ -130,7 +130,8 @@
 
 <script>
 (function () {
-    // نمایش اطلاعات داروخانه و مدیر
+
+    // اطلاعات داروخانه و مدیر
     try {
         const profile = JSON.parse(
             localStorage.getItem("pharmacy_profile_v1") || "null"
@@ -178,6 +179,24 @@
     } catch (error) {
         console.error("خطا در شمارش وظایف:", error);
     }
+
+    // شمارش کارکنان
+    try {
+        const employees = JSON.parse(
+            localStorage.getItem("pharmacy_employees_v1") || "[]"
+        );
+
+        const validEmployees = Array.isArray(employees)
+            ? employees
+            : [];
+
+        document.getElementById("totalEmployees").textContent =
+            validEmployees.length.toLocaleString("fa-IR");
+
+    } catch (error) {
+        console.error("خطا در شمارش کارکنان:", error);
+    }
+
 })();
 </script>
 
