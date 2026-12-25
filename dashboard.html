@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -85,6 +84,12 @@
                 <span>👥</span>
                 <p>کارکنان ثبت‌شده</p>
                 <h2 id="totalEmployees">۰</h2>
+            </div>
+
+            <div class="stat-card">
+                <span>📦</span>
+                <p>داروهای در انتظار سفارش</p>
+                <h2 id="waitingOrders">۰</h2>
             </div>
 
         </section>
@@ -195,6 +200,25 @@
 
     } catch (error) {
         console.error("خطا در شمارش کارکنان:", error);
+    }
+
+    // شمارش داروهای در انتظار سفارش
+    try {
+        const orders = JSON.parse(
+            localStorage.getItem("pharmacy_orders_v1") || "[]"
+        );
+
+        const validOrders = Array.isArray(orders) ? orders : [];
+
+        const waiting = validOrders.filter(
+            item => item.status === "waiting"
+        ).length;
+
+        document.getElementById("waitingOrders").textContent =
+            waiting.toLocaleString("fa-IR");
+
+    } catch (error) {
+        console.error("خطا در شمارش سفارش‌ها:", error);
     }
 
 })();
