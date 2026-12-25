@@ -7,6 +7,7 @@
     <title>داشبورد مدیریت داروخانه</title>
     <link rel="stylesheet" href="dashboard.css">
 </head>
+
 <body>
 
 <div class="dashboard">
@@ -40,7 +41,9 @@
         <header class="topbar">
             <div>
                 <h1 id="dashboardPharmacyName">داشبورد مدیریت</h1>
-                <p id="dashboardManagerName">به سامانه مدیریت خوش آمدید 🌷</p>
+                <p id="dashboardManagerName">
+                    به سامانه مدیریت خوش آمدید 🌷
+                </p>
             </div>
 
             <div class="profile">
@@ -60,6 +63,7 @@
             <div class="welcome-icon">📊</div>
         </section>
 
+        <!-- آمار مدیریتی -->
         <section class="stats">
 
             <div class="stat-card">
@@ -94,6 +98,7 @@
 
         </section>
 
+        <!-- بخش دسترسی سریع -->
         <section class="content-grid">
 
             <div class="panel">
@@ -136,7 +141,7 @@
 <script>
 (function () {
 
-    // اطلاعات داروخانه و مدیر
+    // نمایش اطلاعات داروخانه و مدیر
     try {
         const profile = JSON.parse(
             localStorage.getItem("pharmacy_profile_v1") || "null"
@@ -169,7 +174,11 @@
         );
 
         const validTasks = Array.isArray(tasks) ? tasks : [];
-        const done = validTasks.filter(task => task.done === true).length;
+
+        const done = validTasks.filter(
+            task => task.done === true
+        ).length;
+
         const remaining = validTasks.length - done;
 
         document.getElementById("totalTasks").textContent =
@@ -208,17 +217,19 @@
             localStorage.getItem("pharmacy_orders_v1") || "[]"
         );
 
-        const validOrders = Array.isArray(orders) ? orders : [];
+        const validOrders = Array.isArray(orders)
+            ? orders
+            : [];
 
-        const waiting = validOrders.filter(
+        const waitingOrders = validOrders.filter(
             item => item.status === "waiting"
         ).length;
 
         document.getElementById("waitingOrders").textContent =
-            waiting.toLocaleString("fa-IR");
+            waitingOrders.toLocaleString("fa-IR");
 
     } catch (error) {
-        console.error("خطا در شمارش سفارش‌ها:", error);
+        console.error("خطا در شمارش سفارش‌های دارو:", error);
     }
 
 })();
