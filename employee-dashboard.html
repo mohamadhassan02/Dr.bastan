@@ -1,0 +1,233 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>پنل کارمند | Dr.bastan</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Tahoma,Arial;background:#f1f5f9;color:#243247}
+    header{background:#164e70;color:white;padding:18px 22px;display:flex;justify-content:space-between;align-items:center}
+    main{max-width:950px;margin:25px auto;padding:0 15px}
+    .card{background:white;border-radius:14px;padding:22px;margin-bottom:18px;box-shadow:0 4px 15px #0000000b}
+    h2{margin-top:0;font-size:19px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:13px}
+    .item{background:#f5f8fb;padding:16px;border-radius:10px;overflow-wrap:anywhere}
+    .item small{display:block;color:#718096;margin-bottom:9px}
+    button{border:0;border-radius:9px;padding:11px 17px;font-family:inherit;cursor:pointer}
+    .primary{background:#17658b;color:white}
+    .danger{background:#fff;color:#b42318}
+    input{width:100%;padding:12px;border:1px solid #d5dee8;border-radius:8px;font-family:inherit;margin:8px 0 15px}
+    label{font-size:13px;color:#526174}
+    .muted{color:#718096;font-size:13px;line-height:1.9}
+    #message{text-align:center;padding:35px;color:#64748b}
+    .error{color:#b42318}
+    .success{color:#16834b}
+    .hidden{display:none!important}
+    .menu{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+    .menu button{background:#e2eaf1;color:#24445d}
+    .menu button.active{background:#17658b;color:white}
+    @media(max-width:500px){header{align-items:flex-start;gap:10px;flex-direction:column}}
+  </style>
+</head>
+<body>
+
+<header>
+  <strong>Dr.bastan | پنل اختصاصی کارمند</strong>
+  <button class="danger" id="logoutBtn">خروج از حساب</button>
+</header>
+
+<main>
+  <div id="message">در حال بررسی حساب کاربری...</div>
+
+  <div id="app" class="hidden">
+    <div class="card">
+      <h2>سلام <span id="welcomeName">کارمند</span> عزیز 👋</h2>
+      <p class="muted">به پنل اختصاصی خودت خوش آمدی.</p>
+    </div>
+
+    <div class="menu">
+      <button class="active" data-page="profile">پروفایل من</button>
+      <button data-page="password">تغییر رمز عبور</button>
+    </div>
+
+    <section id="profilePage">
+      <div class="card">
+        <h2>اطلاعات کاربری</h2>
+        <div class="grid">
+          <div class="item"><small>نام و نام خانوادگی</small><strong id="name">-</strong></div>
+          <div class="item"><small>نام کاربری</small><strong id="username">-</strong></div>
+          <div class="item"><small>سمت شغلی</small><strong id="role">-</strong></div>
+          <div class="item"><small>شیفت کاری</small><strong id="shift">-</strong></div>
+          <div class="item"><small>شماره تماس</small><strong id="phone">-</strong></div>
+          <div class="item"><small>وضعیت حساب</small><strong class="success">فعال</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="passwordPage" class="hidden">
+      <div class="card">
+        <h2>تغییر رمز عبور</h2>
+        <p class="muted">رمز جدید باید حداقل ۶ کاراکتر داشته باشد.</p>
+        <form id="passwordForm">
+          <label for="newPassword">رمز عبور جدید</label>
+          <input id="newPassword" type="password" minlength="6" required autocomplete="new-password">
+          <label for="confirmPassword">تکرار رمز عبور</label>
+          <input id="confirmPassword" type="password" minlength="6" required autocomplete="new-password">
+          <button class="primary" type="submit">ذخیره رمز جدید</button>
+        </form>
+        <p id="passwordMessage" class="muted"></p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+(() => {
+  const PROJECT_URL = "https://a4igcvsgy0i47oxreurz.baas.arianet.app";
+
+  const ANON_KEY = "eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfNDNiNTI3ZjRiZjg2NzdjYSIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTM1NzI4MTAsImlhdCI6MTc5ODIxMjgxMCwiaXNzIjoiaHR0cHM6Ly9hNGlnY3ZzZ3kwaTQ3b3hyZXVyei5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJhNGlnY3ZzZ3kwaTQ3b3hyZXVyeiIsInJvbGUiOiJhbm9uIn0.-JX0x8UHOWW1p8dYEO2QNic7a55Ur1c_ij5ZWhy4_ePIRSZMw5uG_xaljO40gb_ZTe1YabR9JaYJkzKUlP1VBw";
+
+  const client = window.supabase.createClient(PROJECT_URL, ANON_KEY);
+
+  const $ = id => document.getElementById(id);
+  const message = $("message");
+  const app = $("app");
+
+  function showMessage(text, error = false) {
+    message.textContent = text;
+    message.className = error ? "error" : "";
+    message.classList.remove("hidden");
+    app.classList.add("hidden");
+  }
+
+  async function loadProfile() {
+    showMessage("در حال بررسی دسترسی...");
+
+    const { data, error } = await client.auth.getSession();
+    const session = data?.session;
+
+    if (error || !session) {
+      location.replace("./index.html");
+      return;
+    }
+
+    const response = await fetch(
+      PROJECT_URL + "/functions/v1/resolve-login-role",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": ANON_KEY,
+          "Authorization": "Bearer " + session.access_token
+        },
+        body: JSON.stringify({})
+      }
+    );
+
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new Error("پاسخ سرور معتبر نیست.");
+    }
+
+    if (!response.ok) {
+      throw new Error(result.error || "بررسی دسترسی ناموفق بود.");
+    }
+
+    if (result.role === "manager") {
+      location.replace("./dashboard.html");
+      return;
+    }
+
+    if (result.role !== "employee" || !result.profile) {
+      await client.auth.signOut();
+      location.replace("./index.html");
+      return;
+    }
+
+    const employee = result.profile;
+
+    $("welcomeName").textContent = employee.name || "کارمند";
+    $("name").textContent = employee.name || "-";
+    $("username").textContent = employee.username || "-";
+    $("role").textContent = employee.job_role || "-";
+    $("shift").textContent = employee.shift || "-";
+    $("phone").textContent = employee.phone || "-";
+
+    message.classList.add("hidden");
+    app.classList.remove("hidden");
+  }
+
+  document.querySelectorAll("[data-page]").forEach(button => {
+    button.addEventListener("click", () => {
+      document.querySelectorAll("[data-page]").forEach(b => b.classList.remove("active"));
+      button.classList.add("active");
+
+      $("profilePage").classList.toggle("hidden", button.dataset.page !== "profile");
+      $("passwordPage").classList.toggle("hidden", button.dataset.page !== "password");
+    });
+  });
+
+  $("passwordForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const password = $("newPassword").value;
+    const confirm = $("confirmPassword").value;
+    const output = $("passwordMessage");
+
+    if (password.length < 6) {
+      output.textContent = "رمز عبور باید حداقل ۶ کاراکتر باشد.";
+      output.className = "error";
+      return;
+    }
+
+    if (password !== confirm) {
+      output.textContent = "رمزهای عبور یکسان نیستند.";
+      output.className = "error";
+      return;
+    }
+
+    const { error } = await client.auth.updateUser({ password });
+
+    if (error) {
+      output.textContent = "خطا: " + error.message;
+      output.className = "error";
+      return;
+    }
+
+    $("passwordForm").reset();
+    output.textContent = "رمز عبور با موفقیت تغییر کرد.";
+    output.className = "success";
+  });
+
+  $("logoutBtn").addEventListener("click", async () => {
+    $("logoutBtn").disabled = true;
+    const { error } = await client.auth.signOut();
+
+    if (error) {
+      $("logoutBtn").disabled = false;
+      showMessage("خروج ناموفق بود: " + error.message, true);
+      return;
+    }
+
+    location.replace("./index.html");
+  });
+
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT" || !session) {
+      location.replace("./index.html");
+    }
+  });
+
+  loadProfile().catch(error => {
+    console.error(error);
+    showMessage(error.message || "خطا در دریافت اطلاعات حساب.", true);
+  });
+})();
+</script>
+</body>
+</html>
