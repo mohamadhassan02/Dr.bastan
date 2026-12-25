@@ -135,6 +135,7 @@
         سامانه مدیریت و کنترل داروخانه
     </p>
 
+    <!-- ثبت‌نام مدیر -->
     <form id="registerForm" class="hidden">
 
         <label for="pharmacyName">نام داروخانه</label>
@@ -167,13 +168,13 @@
         </button>
     </form>
 
+    <!-- ورود مشترک مدیر و کارمند -->
     <form id="loginForm" class="hidden">
 
-        <label for="loginEmail">ایمیل</label>
-        <input id="loginEmail" type="email" required
-               autocomplete="email"
-               placeholder="ایمیل ثبت‌نام"
-               dir="ltr">
+        <label for="loginEmail">ایمیل مدیر یا نام کاربری کارمند</label>
+        <input id="loginEmail" type="text" required
+               autocomplete="username"
+               placeholder="ایمیل مدیر یا نام کاربری کارمند">
 
         <label for="loginPassword">رمز عبور</label>
         <input id="loginPassword" type="password"
@@ -181,7 +182,7 @@
                placeholder="رمز عبور">
 
         <button id="loginButton" type="submit">
-            ورود به داشبورد
+            ورود به سامانه
         </button>
 
         <button class="secondary" type="button"
@@ -190,6 +191,7 @@
         </button>
     </form>
 
+    <!-- تکمیل اطلاعات داروخانه مدیر -->
     <form id="setupForm" class="hidden">
 
         <label for="setupPharmacyName">نام داروخانه</label>
@@ -218,8 +220,8 @@
 const PROJECT_URL =
     "https://a4igcvsgy0i47oxreurz.baas.arianet.app";
 
-// کلید عمومی Anon آریانت
-const ANON_KEY = "eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfNDNiNTI3ZjRiZjg2NzdjYSIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTM1NzI4MTAsImlhdCI6MTc5ODIxMjgxMCwiaXNzIjoiaHR0cHM6Ly9hNGlnY3ZzZ3kwaTQ3b3hyZXVyei5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJhNGlnY3ZzZ3kwaTQ3b3hyZXVyeiIsInJvbGUiOiJhbm9uIn0.-JX0x8UHOWW1p8dYEO2QNic7a55Ur1c_ij5ZWhy4_ePIRSZMw5uG_xaljO40gb_ZTe1YabR9JaYJkzKUlP1VBw";
+const ANON_KEY =
+    "eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfNDNiNTI3ZjRiZjg2NzdjYSIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTM1NzI4MTAsImlhdCI6MTc5ODIxMjgxMCwiaXNzIjoiaHR0cHM6Ly9hNGlnY3ZzZ3kwaTQ3b3hyZXVyei5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJhNGlnY3ZzZ3kwaTQ3b3hyZXVyeiIsInJvbGUiOiJhbm9uIn0.-JX0x8UHOWW1p8dYEO2QNic7a55Ur1c_ij5ZWhy4_ePIRSZMw5uG_xaljO40gb_ZTe1YabR9JaYJkzKUlP1VBw";
 
 const SITE_URL =
     "https://mohamadhassan02.github.io/Dr.bastan/";
@@ -249,7 +251,7 @@ function hideForms() {
 function showLogin() {
     hideForms();
     loginForm.classList.remove("hidden");
-    subtitle.textContent = "ورود مدیر داروخانه";
+    subtitle.textContent = "ورود مدیر یا کارمند داروخانه";
     showMessage("");
 }
 
@@ -264,6 +266,7 @@ function showSetup() {
     hideForms();
     setupForm.classList.remove("hidden");
     subtitle.textContent = "تکمیل اطلاعات داروخانه";
+
     showMessage(
         "حساب شما تأیید شده است. اطلاعات داروخانه را وارد کنید.",
         true
@@ -312,7 +315,7 @@ function getFriendlyError(error) {
     const lower = text.toLowerCase();
 
     if (lower.includes("invalid login credentials")) {
-        return "ایمیل یا رمز عبور اشتباه است.";
+        return "ایمیل، نام کاربری یا رمز عبور اشتباه است.";
     }
 
     if (lower.includes("email not confirmed")) {
@@ -330,40 +333,73 @@ function getFriendlyError(error) {
     return text;
 }
 
-async function getMembership() {
-    const { data, error } = await supabaseClient
-        .from("pharmacy_members")
-        .select("id, pharmacy_id, role")
-        .maybeSingle();
-
-    if (error) throw error;
-
-    return data;
-}
-
+// تشخیص مدیر یا کارمند از طریق تابع منتشرشده در Arianet
 async function finishLogin() {
-    const { data: sessionData, error: sessionError } =
-        await supabaseClient.auth.getSession();
+    const {
+        data: sessionData,
+        error: sessionError
+    } = await supabaseClient.auth.getSession();
 
     if (sessionError) throw sessionError;
 
-    if (!sessionData.session) {
+    const session = sessionData.session;
+
+    if (!session) {
         showLogin();
         return;
     }
 
-    const membership = await getMembership();
+    const response = await fetch(
+        `${PROJECT_URL}/functions/v1/resolve-login-role`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "apikey": ANON_KEY,
+                "Authorization": `Bearer ${session.access_token}`
+            },
+            body: JSON.stringify({})
+        }
+    );
 
-    if (membership) {
-        clearPending();
-        showMessage("ورود موفق. در حال انتقال...", true);
+    let result;
+
+    try {
+        result = await response.json();
+    } catch {
+        throw new Error("پاسخ سرور قابل خواندن نیست.");
+    }
+
+    if (!response.ok) {
+        await supabaseClient.auth.signOut();
+        throw new Error(
+            result.error || "اجازه ورود به سامانه وجود ندارد."
+        );
+    }
+
+    clearPending();
+
+    if (result.role === "manager") {
+        showMessage("ورود مدیر موفق بود. در حال انتقال...", true);
         window.location.href = "dashboard.html";
         return;
     }
 
-    showSetup();
+    if (result.role === "employee") {
+        showMessage("ورود کارمند موفق بود. در حال انتقال...", true);
+        window.location.href = "employee-dashboard.html";
+        return;
+    }
+
+    if (result.role === "setup") {
+        showSetup();
+        return;
+    }
+
+    throw new Error("نوع حساب کاربری مشخص نیست.");
 }
 
+// ساخت داروخانه برای مدیر
 async function createPharmacy(pharmacyName, managerName) {
     const name = pharmacyName.trim();
     const manager = managerName.trim();
@@ -402,7 +438,7 @@ async function createPharmacy(pharmacyName, managerName) {
     window.location.href = "dashboard.html";
 }
 
-// ثبت‌نام
+// ثبت‌نام مدیر
 registerForm.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -436,13 +472,14 @@ registerForm.addEventListener("submit", async event => {
     try {
         savePending(pharmacyName, managerName);
 
-        const { data, error } = await supabaseClient.auth.signUp({
-            email,
-            password,
-            options: {
-                emailRedirectTo: SITE_URL
-            }
-        });
+        const { data, error } =
+            await supabaseClient.auth.signUp({
+                email,
+                password,
+                options: {
+                    emailRedirectTo: SITE_URL
+                }
+            });
 
         if (error) throw error;
 
@@ -454,7 +491,7 @@ registerForm.addEventListener("submit", async event => {
             document.getElementById("loginEmail").value = email;
 
             showMessage(
-                "ثبت‌نام انجام شد. ایمیل خود را باز کنید و لینک تأیید را بزنید؛ سپس با ایمیل و رمز عبور وارد شوید.",
+                "ثبت‌نام انجام شد. ایمیل خود را تأیید کنید و سپس وارد شوید.",
                 true
             );
         }
@@ -466,26 +503,47 @@ registerForm.addEventListener("submit", async event => {
     }
 });
 
-// ورود
+// ورود مشترک مدیر و کارمند
 loginForm.addEventListener("submit", async event => {
     event.preventDefault();
 
     if (busy) return;
 
-    const email =
-        document.getElementById("loginEmail").value.trim();
+    const loginValue =
+        document.getElementById("loginEmail")
+            .value.trim().toLowerCase();
 
     const password =
         document.getElementById("loginPassword").value;
+
+    if (!loginValue || !password) {
+        showMessage("نام کاربری و رمز عبور را وارد کنید.");
+        return;
+    }
+
+    // مدیر با ایمیل و کارمند با نام کاربری وارد می‌شود.
+    let emailForLogin;
+
+    if (loginValue.includes("@")) {
+        emailForLogin = loginValue;
+    } else {
+        if (!/^[a-z0-9._-]{3,30}$/.test(loginValue)) {
+            showMessage("نام کاربری معتبر نیست.");
+            return;
+        }
+
+        emailForLogin = `${loginValue}@drbastan.invalid`;
+    }
 
     setBusy(true);
     showMessage("در حال بررسی حساب...");
 
     try {
-        const { error } = await supabaseClient.auth.signInWithPassword({
-            email,
-            password
-        });
+        const { error } =
+            await supabaseClient.auth.signInWithPassword({
+                email: emailForLogin,
+                password
+            });
 
         if (error) throw error;
 
@@ -498,7 +556,7 @@ loginForm.addEventListener("submit", async event => {
     }
 });
 
-// ایجاد داروخانه برای حسابی که قبلاً ثبت‌نام کرده
+// تکمیل اطلاعات داروخانه مدیر
 setupForm.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -529,9 +587,9 @@ document.getElementById("showLoginButton")
 document.getElementById("showRegisterButton")
     .addEventListener("click", showRegister);
 
-// راه‌اندازی
+// راه‌اندازی صفحه
 async function initialize() {
-    if (!window.supabase || !ANON_KEY || ANON_KEY === "PASTE_ANON_KEY_HERE") {
+    if (!window.supabase || !ANON_KEY) {
         showRegister();
         showMessage("کلید اتصال آریانت تنظیم نشده است.");
         return;
@@ -550,8 +608,10 @@ async function initialize() {
             }
         );
 
-        const { data, error } =
-            await supabaseClient.auth.getSession();
+        const {
+            data,
+            error
+        } = await supabaseClient.auth.getSession();
 
         if (error) throw error;
 
@@ -567,6 +627,7 @@ async function initialize() {
     }
 }
 
+// ثبت Service Worker
 if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
         navigator.serviceWorker.register("./service-worker.js")
