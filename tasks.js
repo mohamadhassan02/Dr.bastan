@@ -183,19 +183,69 @@ function renderTasks() {
     });
 
     updateSummary();
-}
 
 function editTask(id) {
     const task = tasks.find(item => item.id === id);
     if (!task) return;
 
-    const newTitle = prompt("عنوان جدید وظیفه:", task.title);
-    if (newTitle === null || !newTitle.trim()) return;
+    const newTitle = prompt("عنوان وظیفه:", task.title);
+    if (newTitle === null) return;
+
+    if (!newTitle.trim()) {
+        alert("عنوان وظیفه نمی‌تواند خالی باشد.");
+        return;
+    }
+
+    const newDescription = prompt("توضیحات وظیفه:", task.description || "");
+    if (newDescription === null) return;
+
+    const newType = prompt(
+        "نوع وظیفه را وارد کنید: روزانه، هفتگی، ماهانه، یک‌بار",
+        task.type
+    );
+    if (newType === null) return;
+
+    if (!["روزانه", "هفتگی", "ماهانه", "یک‌بار"].includes(newType.trim())) {
+        alert("نوع وظیفه معتبر نیست.");
+        return;
+    }
+
+    const newPriority = prompt(
+        "اولویت را وارد کنید: عادی، مهم، فوری",
+        task.priority
+    );
+    if (newPriority === null) return;
+
+    if (!["عادی", "مهم", "فوری"].includes(newPriority.trim())) {
+        alert("اولویت معتبر نیست.");
+        return;
+    }
+
+    const newDate = prompt("تاریخ انجام به فرمت میلادی YYYY-MM-DD:", task.date);
+    if (newDate === null) return;
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate.trim()) ||
+        Number.isNaN(Date.parse(newDate.trim()))) {
+        alert("فرمت تاریخ صحیح نیست.");
+        return;
+    }
+
+    const newPerson = prompt("مسئول انجام:", task.person || "");
+    if (newPerson === null) return;
 
     task.title = newTitle.trim();
+    task.description = newDescription.trim();
+    task.type = newType.trim();
+    task.priority = newPriority.trim();
+    task.date = newDate.trim();
+    task.person = newPerson.trim();
+
     saveTasks();
     renderTasks();
+
+    alert("وظیفه با موفقیت ویرایش شد.");
 }
+
 
 form.addEventListener("submit", event => {
     event.preventDefault();
