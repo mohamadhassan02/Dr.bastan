@@ -345,3 +345,29 @@ button {
         padding: 22px 18px;
     }
 }
+
+/* هشدار وظایف عقب‌افتاده */
+
+.task-card:has(.task-heading span) {
+    transition: all 0.25s ease;
+}
+
+.task-card:has(.task-heading span) .task-heading span {
+    font-weight: 700;
+}
+
+.task-card.overdue {
+    border-right: 5px solid #d64545;
+    background: #fff7f7;
+}
+
+.task-card.overdue .task-heading span {
+    color: #c62828;
+    background: #ffe3e3;
+}
+
+.task-card.completed {
+    border-right: 5px solid #23876a;
+    background: #f5fbf8;
+}
+
