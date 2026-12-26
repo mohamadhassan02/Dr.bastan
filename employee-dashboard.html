@@ -6,13 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>پنل کارمند داروخانه</title>
 
-    <script src="./arianet-config.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <style>
-        * {
-            box-sizing: border-box;
-        }
+        * { box-sizing: border-box; }
 
         body {
             margin: 0;
@@ -33,7 +30,6 @@
             padding: 28px 22px;
             border-radius: 18px;
             margin-bottom: 20px;
-            box-shadow: 0 5px 18px #00000012;
         }
 
         .header h1 {
@@ -93,11 +89,6 @@
             border-radius: 9px;
             font-family: inherit;
             font-size: 14px;
-            outline: none;
-        }
-
-        input:focus {
-            border-color: #0891b2;
         }
 
         button {
@@ -112,20 +103,9 @@
             margin-top: 8px;
         }
 
-        .primary {
-            background: #087e8b;
-            color: white;
-        }
-
-        .secondary {
-            background: #e8f4f6;
-            color: #075985;
-        }
-
-        .danger {
-            background: #feecec;
-            color: #c62828;
-        }
+        .primary { background: #087e8b; color: white; }
+        .secondary { background: #e8f4f6; color: #075985; }
+        .danger { background: #feecec; color: #c62828; }
 
         button:disabled {
             opacity: .6;
@@ -148,9 +128,7 @@
             color: #64748b;
         }
 
-        #app {
-            display: none;
-        }
+        #app { display: none; }
 
         .footer {
             text-align: center;
@@ -160,17 +138,9 @@
         }
 
         @media (max-width: 450px) {
-            body {
-                padding: 12px;
-            }
-
-            .container {
-                margin-top: 15px;
-            }
-
-            .info {
-                grid-template-columns: 1fr;
-            }
+            body { padding: 12px; }
+            .container { margin-top: 15px; }
+            .info { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -179,9 +149,7 @@
 
 <div class="container">
 
-    <div id="loading">
-        در حال بررسی حساب کاربری...
-    </div>
+    <div id="loading">در حال بررسی حساب کاربری...</div>
 
     <div id="message"></div>
 
@@ -239,20 +207,14 @@
             <h2>تغییر رمز عبور</h2>
 
             <label for="newPassword">رمز عبور جدید</label>
-            <input
-                type="password"
-                id="newPassword"
-                placeholder="حداقل ۶ کاراکتر"
-                autocomplete="new-password"
-            >
+            <input type="password" id="newPassword"
+                   placeholder="حداقل ۶ کاراکتر"
+                   autocomplete="new-password">
 
             <label for="confirmPassword">تکرار رمز عبور جدید</label>
-            <input
-                type="password"
-                id="confirmPassword"
-                placeholder="رمز عبور را دوباره وارد کنید"
-                autocomplete="new-password"
-            >
+            <input type="password" id="confirmPassword"
+                   placeholder="رمز عبور را دوباره وارد کنید"
+                   autocomplete="new-password">
 
             <button class="secondary" id="passwordButton"
                     onclick="changePassword()">
@@ -268,209 +230,230 @@
 
     </div>
 
-    <div class="footer">
-        سامانه مدیریت داروخانه
-    </div>
+    <div class="footer">سامانه مدیریت داروخانه</div>
 
 </div>
 
 <script>
-    const PROJECT_URL = window.ARIANET_CONFIG?.url;
-    const ANON_KEY = window.ARIANET_CONFIG?.anonKey;
+"use strict";
 
-    let supabaseClient = null;
-    let employeeProfile = null;
+// تنظیمات اتصال پروژه
+const PROJECT_URL =
+    "https://a4igcvsgy0i47oxreurz.baas.arianet.app";
 
-    function showMessage(message, type = "error") {
-        const box = document.getElementById("message");
+// کلید عمومی anon پروژه
+const ANON_KEY =
+    "eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfNDNiNTI3ZjRiZjg2NzdjYSJ9.eyJleHAiOjIxMTM1NzI4MTAsImlhdCI6MTc5ODIxMjgxMCwiaXNzIjoiaHR0cHM6Ly9hNGlnY3ZzZ3kwaTQ3b3hyZXVyei5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJhNGlnY3ZzZ3kwaTQ3b3hyZXVyeSIsInJvbGUiOiJhbm9uIn0.-JX0x8UHOWW1p8dYEO2QNic7a55Ur1c_ij5ZWhy4_ePIRSZMw5uG_xaljO40gb_ZTe1YabR9JaYJkzKUlP1VBw";
 
-        box.style.display = "block";
-        box.textContent = message;
+let supabaseClient = null;
+let employeeProfile = null;
 
-        if (type === "success") {
-            box.style.background = "#e7f8ee";
-            box.style.color = "#176b3a";
-        } else {
-            box.style.background = "#feecec";
-            box.style.color = "#b42318";
-        }
+function showMessage(message, type = "error") {
+    const box = document.getElementById("message");
+
+    box.style.display = "block";
+    box.textContent = message;
+
+    if (type === "success") {
+        box.style.background = "#e7f8ee";
+        box.style.color = "#176b3a";
+    } else {
+        box.style.background = "#feecec";
+        box.style.color = "#b42318";
     }
+}
 
-    function hideLoading() {
-        document.getElementById("loading").style.display = "none";
-    }
+function hideLoading() {
+    document.getElementById("loading").style.display = "none";
+}
 
-    async function initialize() {
-        try {
-            if (!PROJECT_URL || !ANON_KEY) {
-                throw new Error(
-                    "تنظیمات اتصال به سرور بارگذاری نشده است. فایل arianet-config.js را بررسی کنید."
-                );
-            }
-
-            if (!window.supabase) {
-                throw new Error(
-                    "کتابخانه اتصال به سرور بارگذاری نشده است. صفحه را دوباره باز کنید."
-                );
-            }
-
-            supabaseClient = window.supabase.createClient(
-                PROJECT_URL,
-                ANON_KEY
-            );
-
-            await loadProfile();
-
-        } catch (error) {
-            hideLoading();
-            showMessage(error.message || "خطا در اتصال به سرور");
-        }
-    }
-
-    async function loadProfile() {
-        const { data: sessionData, error: sessionError } =
-            await supabaseClient.auth.getSession();
-
-        if (sessionError) {
-            throw sessionError;
-        }
-
-        const session = sessionData.session;
-
-        if (!session) {
-            window.location.replace("./index.html");
-            return;
-        }
-
-        const userId = session.user.id;
-
-        // ابتدا بررسی می‌کنیم کاربر مدیر است یا خیر
-        const { data: manager, error: managerError } =
-            await supabaseClient
-                .from("pharmacy_members")
-                .select("id, pharmacy_id, role")
-                .eq("user_id", userId)
-                .limit(1)
-                .maybeSingle();
-
-        if (managerError) {
+async function initialize() {
+    try {
+        if (!window.supabase) {
             throw new Error(
-                "خطا در بررسی حساب کاربری: " + managerError.message
+                "کتابخانه اتصال به سرور بارگذاری نشده است."
             );
         }
 
-        if (manager) {
-            window.location.replace("./dashboard.html");
-            return;
-        }
+        supabaseClient = window.supabase.createClient(
+            PROJECT_URL,
+            ANON_KEY
+        );
 
-        // دریافت اطلاعات کارمند از حساب احراز هویت شده
-        const { data: employee, error: employeeError } =
-            await supabaseClient
-                .from("pharmacy_employees")
-                .select(
-                    "id, pharmacy_id, auth_user_id, name, username, role, shift, phone, is_active"
-                )
-                .eq("auth_user_id", userId)
-                .maybeSingle();
+        await loadProfile();
 
-        if (employeeError) {
-            throw new Error(
-                "خطا در دریافت اطلاعات کارمند: " +
-                employeeError.message
-            );
-        }
-
-        if (!employee) {
-            await supabaseClient.auth.signOut();
-            window.location.replace("./index.html");
-            return;
-        }
-
-        if (employee.is_active !== true) {
-            await supabaseClient.auth.signOut();
-            throw new Error("حساب کاربری شما غیرفعال است.");
-        }
-
-        employeeProfile = employee;
-
-        document.getElementById("employeeName").textContent =
-            employee.name || "-";
-
-        document.getElementById("employeeUsername").textContent =
-            employee.username || "-";
-
-        document.getElementById("employeeRole").textContent =
-            employee.role || "-";
-
-        document.getElementById("employeeShift").textContent =
-            employee.shift || "-";
-
-        document.getElementById("employeePhone").textContent =
-            employee.phone || "-";
-
+    } catch (error) {
         hideLoading();
-        document.getElementById("app").style.display = "block";
+        showMessage(
+            error.message || "خطا در اتصال به سرور"
+        );
+    }
+}
+
+async function loadProfile() {
+
+    const {
+        data: sessionData,
+        error: sessionError
+    } = await supabaseClient.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    const session = sessionData.session;
+
+    if (!session) {
+        window.location.replace("./index.html");
+        return;
     }
 
-    function goToTasks() {
-        window.location.href = "./tasks.html";
+    const userId = session.user.id;
+
+    // بررسی عضویت مدیر
+    const {
+        data: manager,
+        error: managerError
+    } = await supabaseClient
+        .from("pharmacy_members")
+        .select("id, pharmacy_id, role")
+        .eq("user_id", userId)
+        .limit(1)
+        .maybeSingle();
+
+    if (managerError) {
+        throw new Error(
+            "خطا در بررسی حساب کاربری: " +
+            managerError.message
+        );
     }
 
-    async function changePassword() {
-        const password = document.getElementById("newPassword").value;
-        const confirm = document.getElementById("confirmPassword").value;
-        const button = document.getElementById("passwordButton");
+    if (manager) {
+        window.location.replace("./dashboard.html");
+        return;
+    }
 
-        if (!password || password.length < 6) {
-            showMessage("رمز عبور باید حداقل ۶ کاراکتر باشد.");
-            return;
-        }
+    // دریافت پروفایل کارمند
+    const {
+        data: employee,
+        error: employeeError
+    } = await supabaseClient
+        .from("pharmacy_employees")
+        .select(
+            "id, pharmacy_id, auth_user_id, name, username, role, shift, phone, is_active"
+        )
+        .eq("auth_user_id", userId)
+        .maybeSingle();
 
-        if (password !== confirm) {
-            showMessage("رمز عبور و تکرار آن یکسان نیستند.");
-            return;
-        }
+    if (employeeError) {
+        throw new Error(
+            "خطا در دریافت اطلاعات کارمند: " +
+            employeeError.message
+        );
+    }
 
-        button.disabled = true;
-        button.textContent = "در حال ثبت...";
+    if (!employee) {
+        await supabaseClient.auth.signOut();
+        window.location.replace("./index.html");
+        return;
+    }
 
-        try {
-            const { error } = await supabaseClient.auth.updateUser({
+    if (employee.is_active !== true) {
+        await supabaseClient.auth.signOut();
+        throw new Error("حساب کاربری شما غیرفعال است.");
+    }
+
+    employeeProfile = employee;
+
+    document.getElementById("employeeName").textContent =
+        employee.name || "-";
+
+    document.getElementById("employeeUsername").textContent =
+        employee.username || "-";
+
+    document.getElementById("employeeRole").textContent =
+        employee.role || "-";
+
+    document.getElementById("employeeShift").textContent =
+        employee.shift || "-";
+
+    document.getElementById("employeePhone").textContent =
+        employee.phone || "-";
+
+    hideLoading();
+    document.getElementById("app").style.display = "block";
+}
+
+function goToTasks() {
+    window.location.href = "./tasks.html";
+}
+
+async function changePassword() {
+
+    const password =
+        document.getElementById("newPassword").value;
+
+    const confirm =
+        document.getElementById("confirmPassword").value;
+
+    const button =
+        document.getElementById("passwordButton");
+
+    if (!password || password.length < 6) {
+        showMessage("رمز عبور باید حداقل ۶ کاراکتر باشد.");
+        return;
+    }
+
+    if (password !== confirm) {
+        showMessage("رمز عبور و تکرار آن یکسان نیستند.");
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "در حال ثبت...";
+
+    try {
+        const { error } =
+            await supabaseClient.auth.updateUser({
                 password: password
             });
 
-            if (error) throw error;
+        if (error) throw error;
 
-            document.getElementById("newPassword").value = "";
-            document.getElementById("confirmPassword").value = "";
+        document.getElementById("newPassword").value = "";
+        document.getElementById("confirmPassword").value = "";
 
-            showMessage("رمز عبور با موفقیت تغییر کرد.", "success");
+        showMessage(
+            "رمز عبور با موفقیت تغییر کرد.",
+            "success"
+        );
 
-        } catch (error) {
-            showMessage("خطا در تغییر رمز عبور: " + error.message);
-        } finally {
-            button.disabled = false;
-            button.textContent = "ثبت رمز عبور جدید";
-        }
+    } catch (error) {
+        showMessage(
+            "خطا در تغییر رمز عبور: " + error.message
+        );
+    } finally {
+        button.disabled = false;
+        button.textContent = "ثبت رمز عبور جدید";
+    }
+}
+
+async function logout() {
+
+    if (!confirm("آیا از حساب کاربری خارج می‌شوید؟")) {
+        return;
     }
 
-    async function logout() {
-        if (!confirm("آیا از حساب کاربری خارج می‌شوید؟")) {
-            return;
-        }
+    const { error } =
+        await supabaseClient.auth.signOut();
 
-        const { error } = await supabaseClient.auth.signOut();
-
-        if (error) {
-            showMessage("خطا در خروج از حساب: " + error.message);
-            return;
-        }
-
-        window.location.replace("./index.html");
+    if (error) {
+        showMessage("خطا در خروج از حساب: " + error.message);
+        return;
     }
 
-    initialize();
+    window.location.replace("./index.html");
+}
+
+initialize();
 </script>
 
 </body>
