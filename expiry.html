@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -49,13 +50,21 @@
         <form id="expiryForm">
 
             <label for="medicineName">نام دارو</label>
-            <input id="medicineName" type="text"
-                   placeholder="مثلاً استامینوفن" required>
+            <input
+                id="medicineName"
+                type="text"
+                placeholder="مثلاً استامینوفن"
+                required
+            >
 
             <div class="form-grid">
                 <div>
                     <label for="medicineExpiry">تاریخ انقضا</label>
-                    <input id="medicineExpiry" type="date" required>
+                    <input
+                        id="medicineExpiry"
+                        type="date"
+                        required
+                    >
                 </div>
 
                 <div>
@@ -76,16 +85,22 @@
     <section class="panel">
         <h2>📋 فهرست تاریخ انقضا</h2>
 
-        <input id="expirySearch" type="text"
-               placeholder="جست‌وجوی نام دارو...">
+        <input
+            id="expirySearch"
+            type="text"
+            placeholder="جست‌وجوی نام دارو..."
+        >
 
         <div id="expiryList">
-            <p class="empty">هنوز دارویی ثبت نشده است.</p>
+            <p class="empty">در حال دریافت اطلاعات...</p>
         </div>
     </section>
 
 </main>
 
-<script src="expiry.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./arianet-config.js?v=2"></script>
+<script src="./expiry.js?v=3"></script>
+
 </body>
 </html>
