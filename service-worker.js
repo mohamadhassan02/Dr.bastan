@@ -1,24 +1,31 @@
-
-const CACHE_NAME = "pharmacy-app-v1";
+const CACHE_NAME = "drbastan-cache-v2";
 
 const FILES_TO_CACHE = [
   "./",
   "./index.html",
+  "./arianet-config.js",
   "./style.css",
   "./dashboard.html",
   "./dashboard.css",
+  "./employee-dashboard.html",
   "./tasks.html",
   "./tasks.css",
   "./tasks.js",
-  "./notes.html",
-  "./notes.js",
   "./employees.html",
   "./employees.js",
   "./expiry.html",
   "./expiry.js",
   "./orders.html",
   "./orders.js",
-  "./manifest.json"
+  "./notes.html",
+  "./notes.js",
+  "./Backup.html",
+  "./Export.html",
+  "./Reports.html",
+  "./Settings.html",
+  "./manifest.json",
+  "./icon-192.png",
+  "./icon-512.png"
 ];
 
 self.addEventListener("install", event => {
@@ -44,10 +51,13 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
 
+  const requestUrl = new URL(event.request.url);
+  if (requestUrl.origin !== self.location.origin) return;
+
   event.respondWith(
     fetch(event.request)
       .then(response => {
-        if (response.ok && new URL(event.request.url).origin === self.location.origin) {
+        if (response.ok) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then(cache => {
             cache.put(event.request, copy);
@@ -55,6 +65,9 @@ self.addEventListener("fetch", event => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        return cached || Response.error();
+      })
   );
 });
