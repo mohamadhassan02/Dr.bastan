@@ -8,7 +8,7 @@
     <title>مدیریت داروهای کسری | Dr.pharmacy</title>
 
     <link rel="stylesheet"
-          href="https://mohamadhassan02.github.io/dr.pharmacy/tasks.css?v=13">
+          href="https://mohamadhassan02.github.io/dr.pharmacy/tasks.css?v=14">
 
     <style>
         * { box-sizing: border-box; }
@@ -232,7 +232,6 @@
 
         .required-mark { color: #c33; }
 
-        /* انتخاب شکل دارویی و دکمه افزودن */
         .dosage-form-row {
             display: flex;
             gap: 8px;
@@ -331,8 +330,6 @@
         در حال آماده‌سازی اتصال...
     </div>
 
-    <!-- خلاصه وضعیت -->
-
     <section class="summary">
 
         <div class="summary-card">
@@ -354,8 +351,6 @@
         </div>
 
     </section>
-
-    <!-- فرم ثبت کسری -->
 
     <section class="panel">
 
@@ -477,46 +472,42 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="medicineUnit">
-                        واحد شمارش <span class="required-mark">*</span>
+                    <label for="currentStock">
+                        موجودی فعلی دارو
                     </label>
 
-                    <select id="medicineUnit" required>
-                        <option value="">انتخاب واحد</option>
-                        <option value="بسته">بسته</option>
-                        <option value="عدد">عدد</option>
-                        <option value="ورق">ورق</option>
-                        <option value="ویال">ویال</option>
-                        <option value="بطری">بطری</option>
-                        <option value="تیوب">تیوب</option>
-                        <option value="سایر">سایر</option>
-                    </select>
+                    <input
+                        id="currentStock"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value="0"
+                        placeholder="مثلاً 25"
+                        required
+                    >
+
+                    <p class="stock-help">
+                        موجودی فعلی را دستی وارد کن؛ فعلاً اتصال به نرم‌افزار انبار نداریم.
+                    </p>
                 </div>
 
             </div>
 
-            <!-- موجودی فعلی دارو -->
-
             <div class="form-group">
-
-                <label for="currentStock">
-                    موجودی فعلی دارو
+                <label for="medicineUnit">
+                    واحد شمارش <span class="required-mark">*</span>
                 </label>
 
-                <input
-                    id="currentStock"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value="0"
-                    placeholder="مثلاً 25"
-                >
-
-                <p class="stock-help">
-                    موجودی فعلی را دستی وارد کن؛
-                    فعلاً اتصال به نرم‌افزار انبار نداریم.
-                </p>
-
+                <select id="medicineUnit" required>
+                    <option value="">انتخاب واحد</option>
+                    <option value="بسته">بسته</option>
+                    <option value="عدد">عدد</option>
+                    <option value="ورق">ورق</option>
+                    <option value="ویال">ویال</option>
+                    <option value="بطری">بطری</option>
+                    <option value="تیوب">تیوب</option>
+                    <option value="سایر">سایر</option>
+                </select>
             </div>
 
             <div class="form-group" id="customUnitGroup" hidden>
@@ -566,8 +557,6 @@
 
     </section>
 
-    <!-- فهرست کسری‌ها -->
-
     <section class="panel">
 
         <h2>📋 فهرست داروهای کسری</h2>
@@ -604,17 +593,11 @@
 
 </main>
 
-<!-- کتابخانه دیتابیس -->
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-<!-- تنظیمات اتصال -->
+<script src="https://mohamadhassan02.github.io/dr.pharmacy/arianet-config.js?v=14"></script>
 
-<script src="https://mohamadhassan02.github.io/dr.pharmacy/arianet-config.js?v=13"></script>
-
-<!-- منطق صفحه -->
-
-<script src="https://mohamadhassan02.github.io/dr.pharmacy/orders.js?v=13"></script>
+<script src="https://mohamadhassan02.github.io/dr.pharmacy/orders.js?v=14"></script>
 
 </body>
 </html>
