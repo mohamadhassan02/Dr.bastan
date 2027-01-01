@@ -1,3 +1,4 @@
+
 (() => {
     "use strict";
 
@@ -1094,7 +1095,7 @@
             };
         }
 
-        // اگر دارو دستی بوده، یک رکورد جدید در لیست کسری می‌سازیم.
+        // اصلاح اول: بازگرداندن داروی دستی با نام و دوز خودش
         const insertResult = await db
             .from("pharmacy_shortages")
             .insert({
@@ -1105,8 +1106,8 @@
                     currentUser.email ||
                     "کاربر",
                 name: item.medicine_name,
-                dosage_form: null,
-                strength: item.dosage || null,
+                dosage_form: item.dosage || "سایر",
+                strength: null,
                 quantity: Number(item.quantity) || 1,
                 notes: `بازگشت از سفارش شماره ${order.id}`,
                 status: "waiting"
@@ -1122,7 +1123,7 @@
         };
     }
 
-    // برگرداندن تغییر وضعیت در صورت ناموفق بودن حذف
+    // برگرداندن تغییر وضعیت در صورت ناموفق بودن حذف قلم
     async function rollbackRestoredShortage(restored) {
         if (!restored) return;
 
@@ -1153,6 +1154,40 @@
         }
     }
 
+    // اصلاح دوم: حذف خودکار فاکتور بدون قلم
+    async function deleteEmptyOrder(orderId) {
+        const itemsResult = await db
+            .from("pharmacy_order_items")
+            .select("id")
+            .eq("purchase_order_id", orderId)
+            .eq("pharmacy_id", pharmacyId)
+            .limit(1);
+
+        if (itemsResult.error) throw itemsResult.error;
+
+        // اگر هنوز قلمی در فاکتور وجود دارد، فاکتور حذف نمی‌شود.
+        if (itemsResult.data && itemsResult.data.length > 0) {
+            return false;
+        }
+
+        const deleteOrderResult = await db
+            .from("pharmacy_purchase_orders")
+            .delete()
+            .eq("id", orderId)
+            .eq("pharmacy_id", pharmacyId)
+            .select("id");
+
+        if (deleteOrderResult.error) throw deleteOrderResult.error;
+
+        if (!deleteOrderResult.data || !deleteOrderResult.data.length) {
+            throw new Error("فاکتور خالی حذف نشد یا اجازه حذف آن وجود ندارد.");
+        }
+
+        expandedOrderIds.delete(String(orderId));
+
+        return true;
+    }
+
     // حذف قلم از فاکتور و بازگرداندن آن به کسری
     async function deleteOrderItem(itemId, button) {
         const found = findSavedItem(itemId);
@@ -1172,9 +1207,10 @@
         button.textContent = "در حال بازگرداندن...";
 
         let restored = null;
+        let itemDeleted = false;
 
         try {
-            // ابتدا کسری را برمی‌گردانیم تا دارو از دست نرود.
+            // ابتدا دارو را به لیست کسری برمی‌گردانیم.
             restored = await restoreShortage(found.item, found.order);
 
             // سپس قلم را از فاکتور حذف می‌کنیم.
@@ -1193,24 +1229,40 @@
                 );
             }
 
+            itemDeleted = true;
+
             // به‌روزرسانی اطلاعات محلی
-            for (const order of savedOrdersData) {
-                order.items = order.items.filter(
-                    item => Number(item.id) !== Number(itemId)
-                );
+            found.order.items = found.order.items.filter(
+                item => Number(item.id) !== Number(itemId)
+            );
+
+            // اگر فاکتور خالی شده، خود فاکتور را هم حذف می‌کنیم.
+            let emptyOrderDeleted = false;
+
+            try {
+                emptyOrderDeleted = await deleteEmptyOrder(found.order.id);
+            } catch (orderDeleteError) {
+                console.error("خطا در حذف فاکتور خالی:", orderDeleteError);
             }
 
             await loadShortages();
-            renderSavedOrders();
+            await loadSavedOrders();
 
-            showMessage("دارو حذف و به لیست کسری‌ها بازگردانده شد.");
-            alert("دارو با موفقیت به لیست کسری داروها برگشت.");
+            if (emptyOrderDeleted) {
+                showMessage("دارو به کسری برگشت و فاکتور خالی حذف شد.");
+                alert("دارو به لیست کسری برگشت و فاکتور خالی هم حذف شد.");
+            } else {
+                showMessage("دارو حذف و به لیست کسری‌ها بازگردانده شد.");
+                alert("دارو با موفقیت به لیست کسری داروها برگشت.");
+            }
 
         } catch (error) {
             console.error(error);
 
-            // اگر حذف فاکتور شکست خورد، تغییر کسری را برمی‌گردانیم.
-            await rollbackRestoredShortage(restored);
+            // فقط وقتی حذف قلم انجام نشده باشد، کسری را به حالت قبلی برمی‌گردانیم.
+            if (!itemDeleted) {
+                await rollbackRestoredShortage(restored);
+            }
 
             alert("خطا در حذف و بازگرداندن دارو: " + error.message);
 
