@@ -239,6 +239,7 @@ async function findPharmacy() {
 
 /* =====================================================
    بارگذاری سفارش‌ها
+   فقط تحویل‌های ثبت نهایی‌شده محاسبه می‌شوند.
 ===================================================== */
 
 async function loadOrders() {
@@ -252,6 +253,20 @@ async function loadOrders() {
     if (result.error) throw result.error;
 
     const loaded = [];
+
+    /*
+      ابتدا شناسه فاکتورهای نهایی‌شده را می‌گیریم.
+      ردیف‌های پیش‌نویس نباید از مانده سفارش کم شوند.
+    */
+    const finalizedResult = await db
+        .from("pharmacy_deliveries")
+        .select("id")
+        .eq("pharmacy_id", pharmacyId)
+        .eq("is_finalized", true);
+
+    if (finalizedResult.error) throw finalizedResult.error;
+
+    const finalizedIds = (finalizedResult.data || []).map(x => x.id);
 
     for (const order of result.data || []) {
         const itemsResult = await db
@@ -267,12 +282,13 @@ async function loadOrders() {
         const ids = items.map(x => x.id);
         const totals = {};
 
-        if (ids.length) {
+        if (ids.length && finalizedIds.length) {
             const history = await db
                 .from("pharmacy_delivery_items")
                 .select("order_item_id,received_quantity,offer_received_quantity,expiry_date,created_at")
                 .eq("pharmacy_id", pharmacyId)
-                .in("order_item_id", ids);
+                .in("order_item_id", ids)
+                .in("delivery_id", finalizedIds);
 
             if (history.error) throw history.error;
 
@@ -542,7 +558,6 @@ function renderMedicineStatus(item) {
 
 /* =====================================================
    نمایش هر دارو
-   مقدار پیش‌فرض = مانده سفارش
 ===================================================== */
 
 function renderMedicineItem(item) {
@@ -773,7 +788,10 @@ function updateMedicinePreview(card,itemId) {
     const normal = Number(normalInput.value || 0);
     const offer = Number(offerInput.value || 0);
     const stageTotal = normal + offer;
-    const remaining = toNumber(medicine.remaining);
+    const remaining = Math.max(
+        0,
+        toNumber(medicine.quantity) - toNumber(medicine.total_delivered)
+    );
 
     const invalid =
         !Number.isInteger(normal) ||
@@ -859,9 +877,6 @@ function toggleMedicineConfirmation(itemId,button) {
 
 /* =====================================================
    دریافت مقدار برای ثبت
-   بدون باز کردن مداد:
-   تعداد عادی = مانده سفارش
-   اشانتیون = صفر
 ===================================================== */
 
 function getDeliveryValues(card,item) {
@@ -869,7 +884,10 @@ function getDeliveryValues(card,item) {
     const editor = card.querySelector(`[data-editor="${id}"]`);
     const editorOpened = editor && !editor.classList.contains("hidden");
 
-    const remaining = toNumber(item.remaining);
+    const remaining = Math.max(
+        0,
+        toNumber(item.quantity) - toNumber(item.total_delivered)
+    );
 
     if (!editorOpened) {
         return {
@@ -935,8 +953,16 @@ async function saveDelivery(orderId,button) {
         const values = getDeliveryValues(card,item);
         const received = values.received;
         const offer = values.offer;
+
+        /*
+          محاسبه مجدد مانده از داده سفارش و تحویل قبلی.
+          از item.remaining به عنوان تنها مرجع استفاده نمی‌کنیم.
+        */
+        const ordered = toNumber(item.quantity);
+        const previouslyDelivered = toNumber(item.total_delivered);
+        const remaining = Math.max(0, ordered - previouslyDelivered);
+
         const total = received + offer;
-        const remaining = toNumber(item.remaining);
 
         if (
             !Number.isInteger(received) ||
@@ -950,11 +976,25 @@ async function saveDelivery(orderId,button) {
 
         if (total > remaining) {
             alert(
-                `مجموع تعداد دریافتی و اشانتیون داروی «${item.medicine_name}» از مانده سفارش بیشتر است.\n` +
-                `تعداد اولیه سفارش: ${number(item.quantity)}\n` +
-                `تحویل قبلی: ${number(item.total_delivered)}\n` +
-                `مانده مجاز: ${number(remaining)}`
+                `تعداد دریافتی داروی «${item.medicine_name}» از مانده سفارش بیشتر است.\n\n` +
+                `تعداد اولیه سفارش: ${number(ordered)}\n` +
+                `تحویل قبلی: ${number(previouslyDelivered)}\n` +
+                `مانده مجاز: ${number(remaining)}\n` +
+                `تعداد عادی انتخاب‌شده: ${number(received)}\n` +
+                `تعداد اشانتیون: ${number(offer)}\n` +
+                `مجموع دریافتی این مرحله: ${number(total)}`
             );
+
+            console.error("DELIVERY VALIDATION ERROR:", {
+                medicine:item.medicine_name,
+                orderItemId:item.id,
+                ordered,
+                previouslyDelivered,
+                remaining,
+                received,
+                offer,
+                total
+            });
 
             return;
         }
