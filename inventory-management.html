@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#192944">
+    <title>مدیریت موجودی انبار | Dr.pharmacy</title>
+
+    <link rel="stylesheet"
+          href="https://mohamadhassan02.github.io/dr.pharmacy/tasks.css?v=14">
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body { font-family: inherit; }
+
+        .page-intro {
+            margin-bottom: 18px;
+        }
+
+        .page-intro p {
+            color: #65748b;
+            font-size: 13px;
+            line-height: 1.9;
+            margin: 7px 0 0;
+        }
+
+        .notice {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+            border: 1px solid #ead9b8;
+            border-right: 4px solid #c9a45c;
+            border-radius: 11px;
+            background: #fffaf0;
+            color: #74551d;
+            font-size: 13px;
+            line-height: 2;
+        }
+
+        .notice-icon {
+            font-size: 23px;
+            flex-shrink: 0;
+        }
+
+        .notice strong {
+            display: block;
+            color: #624718;
+            margin-bottom: 3px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            border: 1px solid #e5e9ef;
+            border-radius: 12px;
+            padding: 17px;
+            min-width: 0;
+        }
+
+        .stat-card .stat-label {
+            color: #65748b;
+            font-size: 12px;
+            margin-bottom: 12px;
+        }
+
+        .stat-card .stat-value {
+            color: #192944;
+            font-size: 25px;
+            font-weight: 800;
+            margin-bottom: 9px;
+        }
+
+        .coming-soon {
+            display: inline-block;
+            padding: 4px 9px;
+            border-radius: 20px;
+            background: #f3f5f8;
+            color: #8290a5;
+            font-size: 10px;
+        }
+
+        .panel {
+            min-width: 0;
+            margin-bottom: 18px;
+        }
+
+        .panel-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+
+        .panel-heading h2 {
+            margin: 0;
+            color: #192944;
+            font-size: 17px;
+        }
+
+        .section-description {
+            color: #8290a5;
+            font-size: 12px;
+            line-height: 1.9;
+            margin: 7px 0 16px;
+        }
+
+        .toolbar {
+            display: grid;
+            grid-template-columns: minmax(180px, 1fr) minmax(150px, 220px);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .toolbar input,
+        .toolbar select {
+            width: 100%;
+            min-width: 0;
+            padding: 11px;
+            border: 1px solid #dfe4ec;
+            border-radius: 9px;
+            background: #f7f8fa;
+            color: #8290a5;
+            font-family: inherit;
+            font-size: 13px;
+        }
+
+        .toolbar input:disabled,
+        .toolbar select:disabled {
+            cursor: not-allowed;
+            opacity: .75;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+            margin-bottom: 18px;
+        }
+
+        .action-button {
+            padding: 10px 15px;
+            border: 0;
+            border-radius: 9px;
+            background: #192944;
+            color: white;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: not-allowed;
+            opacity: .55;
+        }
+
+        .action-button.secondary {
+            background: #eef1f5;
+            color: #192944;
+            border: 1px solid #dfe4ec;
+        }
+
+        .action-button:disabled {
+            cursor: not-allowed;
+        }
+
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid #e5e9ef;
+            border-radius: 11px;
+        }
+
+        table {
+            width: 100%;
+            min-width: 650px;
+            border-collapse: collapse;
+            text-align: right;
+            font-size: 12px;
+        }
+
+        thead {
+            background: #f5f7fa;
+        }
+
+        th, td {
+            padding: 13px 14px;
+            border-bottom: 1px solid #e9edf2;
+            white-space: nowrap;
+        }
+
+        th {
+            color: #526176;
+            font-weight: 700;
+        }
+
+        td {
+            color: #8290a5;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 38px 15px;
+            color: #8290a5;
+            line-height: 2;
+        }
+
+        .empty-state .empty-icon {
+            font-size: 35px;
+            margin-bottom: 10px;
+        }
+
+        .empty-state strong {
+            display: block;
+            color: #526176;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .empty-state p {
+            font-size: 12px;
+            margin: 0;
+        }
+
+        .disabled-hint {
+            color: #8290a5;
+            font-size: 11px;
+            margin-top: 10px;
+            line-height: 1.8;
+        }
+
+        .footer-note {
+            color: #8290a5;
+            font-size: 11px;
+            text-align: center;
+            padding: 12px;
+            line-height: 1.9;
+        }
+
+        @media (max-width: 850px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 520px) {
+            .toolbar {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-grid {
+                gap: 9px;
+            }
+
+            .stat-card {
+                padding: 13px;
+            }
+
+            .stat-card .stat-value {
+                font-size: 21px;
+            }
+
+            .actions {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .action-button {
+                width: 100%;
+                padding: 11px 7px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header class="topbar">
+    <div>
+        <h1>مدیریت موجودی انبار</h1>
+        <p>مشاهده و مدیریت موجودی داروهای داروخانه</p>
+    </div>
+
+    <a href="dashboard.html" class="back">
+        بازگشت به داشبورد
+    </a>
+</header>
+
+<main class="container">
+
+    <section class="welcome page-intro">
+        <h2>📦 انبار داروخانه</h2>
+        <p>
+            در این بخش قرار است موجودی داروها، ورود و خروج کالا،
+            تاریخ انقضا و هشدارهای کمبود مدیریت شود.
+        </p>
+    </section>
+
+    <section class="notice">
+        <div class="notice-icon">⏳</div>
+        <div>
+            <strong>مدیریت موجودی هنوز فعال نشده است</strong>
+            مدیریت موجودی انبار پس از راه‌اندازی دیتابیس انبار فعال خواهد شد.
+            در حال حاضر هیچ اطلاعاتی از موجودی کالاها ثبت یا نمایش داده نمی‌شود.
+        </div>
+    </section>
+
+    <section class="stats-grid">
+
+        <div class="stat-card">
+            <div class="stat-label">تعداد اقلام انبار</div>
+            <div class="stat-value">—</div>
+            <span class="coming-soon">به‌زودی</span>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label">داروهای رو به اتمام</div>
+            <div class="stat-value">—</div>
+            <span class="coming-soon">به‌زودی</span>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label">داروهای نزدیک به انقضا</div>
+            <div class="stat-value">—</div>
+            <span class="coming-soon">به‌زودی</span>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label">ارزش کل موجودی</div>
+            <div class="stat-value">—</div>
+            <span class="coming-soon">به‌زودی</span>
+        </div>
+
+    </section>
+
+    <section class="panel">
+
+        <div class="panel-heading">
+            <h2>📋 فهرست موجودی داروها</h2>
+            <span class="coming-soon">در دست راه‌اندازی</span>
+        </div>
+
+        <p class="section-description">
+            در نسخه نهایی می‌توانی داروها را جستجو کنی،
+            موجودی هر قلم را ببینی و اطلاعات انبار را مدیریت کنی.
+        </p>
+
+        <div class="toolbar">
+
+            <input
+                type="search"
+                placeholder="جستجوی نام یا کد دارو..."
+                disabled
+                title="پس از راه‌اندازی دیتابیس فعال می‌شود">
+
+            <select
+                disabled
+                title="پس از راه‌اندازی دیتابیس فعال می‌شود">
+                <option>همه وضعیت‌ها</option>
+                <option>موجود</option>
+                <option>کم‌موجود</option>
+                <option>ناموجود</option>
+            </select>
+
+        </div>
+
+        <div class="actions">
+
+            <button class="action-button"
+                    type="button"
+                    disabled
+                    title="این قابلیت هنوز فعال نیست">
+                ＋ افزودن دارو
+            </button>
+
+            <button class="action-button secondary"
+                    type="button"
+                    disabled
+                    title="این قابلیت هنوز فعال نیست">
+                📥 ورود کالا
+            </button>
+
+            <button class="action-button secondary"
+                    type="button"
+                    disabled
+                    title="این قابلیت هنوز فعال نیست">
+                📤 خروج کالا
+            </button>
+
+            <button class="action-button secondary"
+                    type="button"
+                    disabled
+                    title="این قابلیت هنوز فعال نیست">
+                📊 گزارش موجودی
+            </button>
+
+        </div>
+
+        <div class="table-wrapper">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>نام دارو</th>
+                        <th>کد دارو</th>
+                        <th>موجودی</th>
+                        <th>حداقل موجودی</th>
+                        <th>تاریخ انقضا</th>
+                        <th>وضعیت</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <tr>
+                        <td colspan="6">
+                            <div class="empty-state">
+                                <div class="empty-icon">📦</div>
+                                <strong>هنوز اطلاعاتی برای نمایش وجود ندارد</strong>
+                                <p>
+                                    پس از راه‌اندازی دیتابیس انبار،
+                                    فهرست داروها و موجودی آن‌ها در این قسمت نمایش داده می‌شود.
+                                </p>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </div>
+
+        <p class="disabled-hint">
+            جستجو، فیلترها و عملیات انبار تا زمان آماده شدن دیتابیس غیرفعال هستند.
+        </p>
+
+    </section>
+
+    <section class="panel">
+
+        <div class="panel-heading">
+            <h2>🕒 تاریخچه ورود و خروج کالا</h2>
+            <span class="coming-soon">به‌زودی</span>
+        </div>
+
+        <p class="section-description">
+            سوابق ورود دارو از شرکت‌های پخش، خروج دارو،
+            اصلاح موجودی و گردش کالا در این قسمت ثبت و قابل پیگیری خواهد بود.
+        </p>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>تاریخ</th>
+                        <th>نام دارو</th>
+                        <th>نوع عملیات</th>
+                        <th>تعداد</th>
+                        <th>ثبت‌کننده</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <tr>
+                        <td colspan="5">
+                            <div class="empty-state">
+                                <div class="empty-icon">🗂️</div>
+                                <strong>تاریخچه‌ای ثبت نشده است</strong>
+                                <p>
+                                    تاریخچه گردش کالا پس از فعال شدن سیستم انبار در این قسمت قرار می‌گیرد.
+                                </p>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </section>
+
+    <div class="footer-note">
+        Dr.pharmacy — سامانه مدیریت داروخانه
+        <br>
+        بخش مدیریت موجودی در حال آماده‌سازی است.
+    </div>
+
+</main>
+
+</body>
+</html>
