@@ -1,3 +1,4 @@
+
 (() => {
 "use strict";
 
@@ -14,6 +15,7 @@ let cart = [];
 let savedOrdersData = [];
 
 const expandedOrderIds = new Set();
+const editingOrderIds = new Set();
 
 function showMessage(text, error = false) {
     const element = $("connectionStatus");
@@ -78,6 +80,16 @@ function getCartKey(item) {
     );
 }
 
+function isOrderEditable(order) {
+    return String(order.status || "").toLowerCase() === "ordered";
+}
+
+function findOrder(orderId) {
+    return savedOrdersData.find(
+        order => Number(order.id) === Number(orderId)
+    );
+}
+
 async function findPharmacy() {
     const memberResult = await db
         .from("pharmacy_members")
@@ -107,7 +119,7 @@ async function findPharmacy() {
     throw new Error("داروخانه‌ای برای حساب کاربری پیدا نشد.");
 }
 
-// دریافت شرکت‌های پخش
+// شرکت‌های پخش
 async function loadSuppliers() {
     const previousSelection = $("supplierSelect").value;
 
@@ -145,7 +157,6 @@ async function loadSuppliers() {
     showSupplierDetails();
 }
 
-// نمایش اطلاعات شرکت انتخاب‌شده
 function showSupplierDetails() {
     const supplier = getSelectedSupplier();
 
@@ -163,7 +174,6 @@ function showSupplierDetails() {
     $("supplierVisitorPhone").value = supplier.visitor_phone || "";
 }
 
-// ذخیره اطلاعات شرکت
 async function persistSupplierDetails(showAlert = true) {
     const supplier = getSelectedSupplier();
 
@@ -211,7 +221,6 @@ async function saveSupplierDetails() {
     }
 }
 
-// افزودن شرکت جدید
 async function saveSupplier() {
     const name = $("newSupplierName").value.trim();
 
@@ -280,7 +289,6 @@ async function loadShortages() {
     renderShortages();
 }
 
-// نمایش کسری‌ها
 function renderShortages() {
     const search = normalizeText($("shortageSearch").value);
 
@@ -328,7 +336,6 @@ function renderShortages() {
     }).join("");
 }
 
-// افزودن کسری به سبد
 function addShortageToCart(id) {
     const item = shortages.find(
         shortage => Number(shortage.id) === Number(id)
@@ -357,7 +364,6 @@ function addShortageToCart(id) {
     renderShortages();
 }
 
-// افزودن دستی دارو به سبد
 function addManualMedicine() {
     const name = $("manualMedicineName").value.trim();
     const dosage = $("manualDosage").value.trim();
@@ -412,7 +418,6 @@ function addManualMedicine() {
     showMessage("دارو به فاکتور اضافه شد.");
 }
 
-// حذف از سبد قبل از ثبت سفارش
 function removeCartItem(cartKey) {
     cart = cart.filter(
         item => getCartKey(item) !== String(cartKey)
@@ -422,7 +427,6 @@ function removeCartItem(cartKey) {
     renderShortages();
 }
 
-// نمایش سبد سفارش
 function renderCart() {
     if (!cart.length) {
         $("orderCart").innerHTML =
@@ -434,33 +438,27 @@ function renderCart() {
         const key = getCartKey(item);
 
         return `
-            <article class="cart-item"
-                data-cart-id="${escapeHTML(key)}">
-
+            <article class="cart-item" data-cart-id="${escapeHTML(key)}">
                 <h3>${escapeHTML(item.medicine_name || "دارو")}</h3>
 
                 <div class="cart-grid">
-
                     <div class="form-group">
                         <label>نام دارو</label>
-                        <input type="text"
-                            data-field="medicine_name"
+                        <input type="text" data-field="medicine_name"
                             value="${escapeHTML(item.medicine_name)}">
                     </div>
 
                     <div class="form-group">
                         <label>دوز / قدرت دارو</label>
-                        <input type="text"
-                            data-field="dosage"
-                            placeholder="مثلاً ۵۰۰ میلی‌گرم"
-                            value="${escapeHTML(item.dosage)}">
+                        <input type="text" data-field="dosage"
+                            value="${escapeHTML(item.dosage)}"
+                            placeholder="مثلاً ۵۰۰ میلی‌گرم">
                     </div>
 
                     <div class="form-group">
                         <label>تعداد درخواستی</label>
                         <input type="number" min="1" step="1"
-                            data-field="quantity"
-                            value="${Number(item.quantity)}">
+                            data-field="quantity" value="${Number(item.quantity)}">
                     </div>
 
                     <div class="form-group">
@@ -472,11 +470,9 @@ function renderCart() {
 
                     <div class="form-group" style="grid-column:1/-1">
                         <label>تاریخ انقضا</label>
-                        <input type="date"
-                            data-field="expiry_date"
+                        <input type="date" data-field="expiry_date"
                             value="${escapeHTML(item.expiry_date || "")}">
                     </div>
-
                 </div>
 
                 <button type="button" class="remove-button"
@@ -488,7 +484,6 @@ function renderCart() {
     }).join("");
 }
 
-// تغییر فیلدهای سبد
 $("orderCart").addEventListener("input", event => {
     const field = event.target.dataset.field;
     if (!field) return;
@@ -503,7 +498,7 @@ $("orderCart").addEventListener("input", event => {
     if (item) item[field] = event.target.value;
 });
 
-// ثبت سفارش
+// ثبت سفارش جدید
 async function saveOrder() {
     if (!cart.length) {
         alert("ابتدا حداقل یک دارو به سبد سفارش اضافه کن.");
@@ -578,15 +573,11 @@ async function saveOrder() {
             .insert(itemsPayload);
 
         if (itemsResult.error) {
-            const cleanup = await db
+            await db
                 .from("pharmacy_purchase_orders")
                 .delete()
                 .eq("id", orderId)
                 .eq("pharmacy_id", pharmacyId);
-
-            if (cleanup.error) {
-                console.error("خطا در پاک‌سازی سفارش ناقص:", cleanup.error);
-            }
 
             throw itemsResult.error;
         }
@@ -613,22 +604,15 @@ async function saveOrder() {
 
         cart = [];
         $("orderNotes").value = "";
-
         renderCart();
 
         await loadShortages();
         await loadSavedOrders();
 
         if (shortageUpdate.error) {
-            showMessage(
-                "سفارش ثبت شد؛ اما وضعیت بعضی کسری‌ها به‌روزرسانی نشد.",
-                true
-            );
-
-            alert(
-                "سفارش ثبت شد، اما وضعیت کسری‌ها تغییر نکرد: " +
-                shortageUpdate.error.message
-            );
+            showMessage("سفارش ثبت شد؛ اما وضعیت بعضی کسری‌ها به‌روزرسانی نشد.", true);
+            alert("سفارش ثبت شد، اما وضعیت کسری‌ها تغییر نکرد: " +
+                shortageUpdate.error.message);
         } else {
             showMessage("سفارش با موفقیت ثبت شد.");
             alert("سفارش با موفقیت ثبت شد.");
@@ -643,7 +627,7 @@ async function saveOrder() {
     }
 }
 
-// دریافت سفارش‌های ثبت‌شده
+// دریافت سفارش‌ها و اقلام
 async function loadSavedOrders() {
     $("savedOrders").innerHTML =
         '<p class="empty">در حال دریافت سفارش‌ها...</p>';
@@ -657,10 +641,9 @@ async function loadSavedOrders() {
 
     if (result.error) throw result.error;
 
-    const orders = result.data || [];
     const completeOrders = [];
 
-    for (const order of orders) {
+    for (const order of (result.data || [])) {
         const itemsResult = await db
             .from("pharmacy_order_items")
             .select("*")
@@ -683,116 +666,246 @@ async function loadSavedOrders() {
     );
 
     for (const id of expandedOrderIds) {
-        if (!existingIds.has(String(id))) {
-            expandedOrderIds.delete(id);
-        }
+        if (!existingIds.has(String(id))) expandedOrderIds.delete(id);
+    }
+
+    for (const id of editingOrderIds) {
+        if (!existingIds.has(String(id))) editingOrderIds.delete(id);
     }
 
     renderSavedOrders();
 }
 
-// نمایش خلاصه هر قلم
-function renderSavedItem(item) {
+// نمایش خلاصه قلم سفارش
+function renderSavedItem(item, order) {
+    const editable = isOrderEditable(order);
+
     return `
-        <div class="saved-order-item"
-            data-order-item-id="${Number(item.id)}">
+        <div class="saved-order-item" data-order-item-id="${Number(item.id)}">
 
             <div class="saved-item-heading">
 
-                <button type="button"
-                    class="item-edit-button"
-                    data-edit-order-item="${Number(item.id)}">
-                    ✏️ ویرایش
-                </button>
+                ${editable ? `
+                    <button type="button" class="item-edit-button"
+                        data-edit-order-item="${Number(item.id)}">
+                        ✏️ ویرایش
+                    </button>
 
-                <button type="button"
-                    class="item-delete-button"
-                    data-delete-order-item="${Number(item.id)}">
-                    🗑 حذف
-                </button>
+                    <button type="button" class="item-delete-button"
+                        data-delete-order-item="${Number(item.id)}">
+                        🗑 حذف
+                    </button>
+                ` : `
+                    <span class="locked-label">🔒 فاکتور تحویل‌شده</span>
+                `}
 
                 <h4>${escapeHTML(item.medicine_name || "بدون نام")}</h4>
-
             </div>
 
             <div class="saved-item-summary">
-                <span>
-                    <strong>دوز:</strong>
-                    ${escapeHTML(item.dosage || "—")}
-                </span>
-
-                <span>
-                    <strong>تعداد درخواستی:</strong>
-                    ${formatNumber(item.quantity)}
-                </span>
-
-                <span>
-                    <strong>تعداد آفر:</strong>
-                    ${formatNumber(item.offer_quantity)}
-                </span>
-
-                <span>
-                    <strong>تاریخ انقضا:</strong>
-                    ${escapeHTML(item.expiry_date || "—")}
-                </span>
+                <span><strong>دوز:</strong> ${escapeHTML(item.dosage || "—")}</span>
+                <span><strong>تعداد درخواستی:</strong> ${formatNumber(item.quantity)}</span>
+                <span><strong>تعداد آفر:</strong> ${formatNumber(item.offer_quantity)}</span>
+                <span><strong>تاریخ انقضا:</strong> ${escapeHTML(item.expiry_date || "—")}</span>
             </div>
 
-            <div class="item-edit-form" hidden>
+            ${editable ? `
+                <div class="item-edit-form" hidden>
+                    <div class="saved-item-grid">
+                        <div class="form-group">
+                            <label>نام دارو</label>
+                            <input type="text" data-edit-field="medicine_name"
+                                value="${escapeHTML(item.medicine_name || "")}">
+                        </div>
+
+                        <div class="form-group">
+                            <label>دوز / قدرت دارو</label>
+                            <input type="text" data-edit-field="dosage"
+                                value="${escapeHTML(item.dosage || "")}">
+                        </div>
+
+                        <div class="form-group">
+                            <label>تعداد درخواستی</label>
+                            <input type="number" min="1" step="1"
+                                data-edit-field="quantity" value="${Number(item.quantity)}">
+                        </div>
+
+                        <div class="form-group">
+                            <label>تعداد آفر</label>
+                            <input type="number" min="0" step="1"
+                                data-edit-field="offer_quantity"
+                                value="${Number(item.offer_quantity)}">
+                        </div>
+
+                        <div class="form-group" style="grid-column:1/-1">
+                            <label>تاریخ انقضا</label>
+                            <input type="date" data-edit-field="expiry_date"
+                                value="${escapeHTML(item.expiry_date || "")}">
+                        </div>
+                    </div>
+
+                    <div class="item-edit-actions">
+                        <button type="button" class="item-save-button"
+                            data-save-order-item="${Number(item.id)}">
+                            ذخیره تغییرات
+                        </button>
+
+                        <button type="button" class="item-cancel-button"
+                            data-cancel-order-item="${Number(item.id)}">
+                            انصراف
+                        </button>
+                    </div>
+                </div>
+            ` : ""}
+        </div>
+    `;
+}
+
+// پنل ویرایش مشخصات فاکتور و افزودن دارو
+function renderOrderEditor(order) {
+    if (!isOrderEditable(order)) return "";
+
+    const supplierOptions = suppliers.map(supplier => `
+        <option value="${supplier.id}"
+            ${Number(order.supplier_id) === Number(supplier.id) ? "selected" : ""}>
+            ${escapeHTML(supplier.name)}
+        </option>
+    `).join("");
+
+    const alreadyAdded = new Set(
+        order.items
+            .filter(item => item.shortage_id)
+            .map(item => Number(item.shortage_id))
+    );
+
+    const availableShortages = shortages.filter(
+        item => !alreadyAdded.has(Number(item.id))
+    );
+
+    return `
+        <div class="invoice-editor" ${editingOrderIds.has(String(order.id)) ? "" : "hidden"}>
+
+            <h4>✏️ ویرایش اطلاعات فاکتور شماره ${formatNumber(order.id)}</h4>
+
+            <div class="saved-item-grid">
+                <div class="form-group">
+                    <label>شرکت پخش</label>
+                    <select data-order-field="supplier_id">
+                        <option value="">انتخاب شرکت</option>
+                        ${supplierOptions}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>شناسه ملی شرکت</label>
+                    <input type="text" data-order-field="supplier_national_id"
+                        value="${escapeHTML(order.supplier_national_id || "")}">
+                </div>
+
+                <div class="form-group">
+                    <label>نام ویزیتور</label>
+                    <input type="text" data-order-field="visitor_name"
+                        value="${escapeHTML(order.visitor_name || "")}">
+                </div>
+
+                <div class="form-group">
+                    <label>موبایل ویزیتور</label>
+                    <input type="tel" data-order-field="visitor_phone"
+                        value="${escapeHTML(order.visitor_phone || "")}">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>توضیحات فاکتور</label>
+                <textarea rows="2" data-order-field="notes">${escapeHTML(order.notes || "")}</textarea>
+            </div>
+
+            <button type="button" class="item-save-button"
+                data-save-order-details="${Number(order.id)}">
+                ذخیره اطلاعات فاکتور
+            </button>
+
+            <div class="invoice-add-medicine">
+                <h4>＋ افزودن دارو از لیست کسری</h4>
+
+                <div class="form-group">
+                    <label>انتخاب داروی کسری</label>
+                    <select data-shortage-for-order="${Number(order.id)}">
+                        <option value="">انتخاب دارو</option>
+                        ${availableShortages.map(item => `
+                            <option value="${Number(item.id)}">
+                                ${escapeHTML(getMedicineDescription(item))}
+                                — کسری: ${formatNumber(item.quantity)}
+                            </option>
+                        `).join("")}
+                    </select>
+                </div>
 
                 <div class="saved-item-grid">
+                    <div class="form-group">
+                        <label>تعداد درخواستی</label>
+                        <input type="number" min="1" step="1"
+                            data-shortage-quantity="${Number(order.id)}" value="1">
+                    </div>
 
                     <div class="form-group">
+                        <label>تعداد آفر</label>
+                        <input type="number" min="0" step="1"
+                            data-shortage-offer="${Number(order.id)}" value="0">
+                    </div>
+
+                    <div class="form-group" style="grid-column:1/-1">
+                        <label>تاریخ انقضا</label>
+                        <input type="date"
+                            data-shortage-expiry="${Number(order.id)}">
+                    </div>
+                </div>
+
+                <button type="button" class="manual-add-button"
+                    data-add-shortage-to-order="${Number(order.id)}">
+                    افزودن داروی انتخاب‌شده به این فاکتور
+                </button>
+            </div>
+
+            <div class="invoice-add-medicine">
+                <h4>＋ افزودن داروی دستی به همین فاکتور</h4>
+
+                <div class="saved-item-grid">
+                    <div class="form-group">
                         <label>نام دارو</label>
-                        <input type="text"
-                            data-edit-field="medicine_name"
-                            value="${escapeHTML(item.medicine_name || "")}">
+                        <input type="text" data-manual-name="${Number(order.id)}"
+                            placeholder="نام دارو">
                     </div>
 
                     <div class="form-group">
                         <label>دوز / قدرت دارو</label>
-                        <input type="text"
-                            data-edit-field="dosage"
-                            value="${escapeHTML(item.dosage || "")}"
+                        <input type="text" data-manual-dosage="${Number(order.id)}"
                             placeholder="مثلاً ۵۰۰ میلی‌گرم">
                     </div>
 
                     <div class="form-group">
                         <label>تعداد درخواستی</label>
                         <input type="number" min="1" step="1"
-                            data-edit-field="quantity"
-                            value="${Number(item.quantity)}">
+                            data-manual-quantity="${Number(order.id)}" value="1">
                     </div>
 
                     <div class="form-group">
                         <label>تعداد آفر</label>
                         <input type="number" min="0" step="1"
-                            data-edit-field="offer_quantity"
-                            value="${Number(item.offer_quantity)}">
+                            data-manual-offer="${Number(order.id)}" value="0">
                     </div>
 
                     <div class="form-group" style="grid-column:1/-1">
                         <label>تاریخ انقضا</label>
                         <input type="date"
-                            data-edit-field="expiry_date"
-                            value="${escapeHTML(item.expiry_date || "")}">
+                            data-manual-expiry="${Number(order.id)}">
                     </div>
-
                 </div>
 
-                <div class="item-edit-actions">
-                    <button type="button"
-                        class="item-save-button"
-                        data-save-order-item="${Number(item.id)}">
-                        ذخیره تغییرات
-                    </button>
-
-                    <button type="button"
-                        class="item-cancel-button"
-                        data-cancel-order-item="${Number(item.id)}">
-                        انصراف
-                    </button>
-                </div>
-
+                <button type="button" class="manual-add-button"
+                    data-add-manual-to-order="${Number(order.id)}">
+                    افزودن داروی دستی به این فاکتور
+                </button>
             </div>
         </div>
     `;
@@ -837,29 +950,37 @@ function renderSavedOrders() {
 
     $("savedOrders").innerHTML = filteredOrders.map(order => {
         const isExpanded = expandedOrderIds.has(String(order.id));
+        const editable = isOrderEditable(order);
+        const isEditing = editingOrderIds.has(String(order.id));
 
         return `
-            <article class="saved-order"
-                data-order-id="${Number(order.id)}">
+            <article class="saved-order" data-order-id="${Number(order.id)}">
 
                 <div class="saved-order-heading">
 
-                    <button type="button"
-                        class="invoice-toggle"
+                    <button type="button" class="invoice-toggle"
                         data-toggle-invoice="${Number(order.id)}"
                         aria-expanded="${isExpanded}"
-                        aria-controls="invoice-content-${Number(order.id)}"
                         title="${isExpanded ? "بستن فاکتور" : "نمایش فاکتور"}">
                         <span class="arrow">▼</span>
                     </button>
 
-                    <h3>شرکت پخش: ${escapeHTML(order.supplier_name)}</h3>
+                    ${editable ? `
+                        <button type="button" class="invoice-edit-button"
+                            data-edit-invoice="${Number(order.id)}"
+                            title="ویرایش فاکتور"
+                            aria-label="ویرایش فاکتور">
+                            ✏️
+                        </button>
+                    ` : `
+                        <span class="invoice-locked-icon" title="فاکتور تحویل شده">🔒</span>
+                    `}
 
+                    <h3>شرکت پخش: ${escapeHTML(order.supplier_name)}</h3>
                 </div>
 
                 <div id="invoice-content-${Number(order.id)}"
-                     class="saved-order-content"
-                     ${isExpanded ? "" : "hidden"}>
+                    class="saved-order-content" ${isExpanded ? "" : "hidden"}>
 
                     <div class="saved-order-info">
                         <p>شماره سفارش: ${formatNumber(order.id)}</p>
@@ -875,20 +996,20 @@ function renderSavedOrders() {
                         ? `<p>توضیحات سفارش: ${escapeHTML(order.notes)}</p>`
                         : ""}
 
+                    ${renderOrderEditor(order)}
+
                     <h4 class="saved-items-title">داروهای این سفارش</h4>
 
                     ${order.items.length
-                        ? order.items.map(renderSavedItem).join("")
+                        ? order.items.map(item => renderSavedItem(item, order)).join("")
                         : '<p class="empty">اقلامی برای این سفارش ثبت نشده است.</p>'
                     }
-
                 </div>
             </article>
         `;
     }).join("");
 }
 
-// تغییر حالت جستجو
 function updateSearchFields() {
     const mode = $("savedSearchMode").value;
 
@@ -898,7 +1019,6 @@ function updateSearchFields() {
     renderSavedOrders();
 }
 
-// کشوی اصلی سفارش‌ها
 function toggleMainSavedOrders() {
     const button = $("savedOrdersMainToggle");
     const content = $("savedOrdersMainContent");
@@ -911,7 +1031,6 @@ function toggleMainSavedOrders() {
         isOpen ? "نمایش سفارش‌ها" : "بستن سفارش‌ها";
 }
 
-// کشوی هر فاکتور
 function toggleInvoice(orderId) {
     const id = String(orderId);
 
@@ -924,7 +1043,6 @@ function toggleInvoice(orderId) {
     renderSavedOrders();
 }
 
-// کشوی لیست کسری
 function toggleShortages() {
     const button = $("shortageMainToggle");
     const content = $("shortageMainContent");
@@ -937,7 +1055,6 @@ function toggleShortages() {
         isOpen ? "نمایش لیست کسری" : "بستن لیست کسری";
 }
 
-// کشوی افزودن دستی
 function toggleManualMedicine() {
     const button = $("manualMedicineToggle");
     const content = $("manualMedicineContent");
@@ -949,12 +1066,9 @@ function toggleManualMedicine() {
     $("manualMedicineToggleText").textContent =
         isOpen ? "افزودن دستی دارو به فاکتور" : "بستن فرم افزودن دستی";
 
-    if (!isOpen) {
-        $("manualMedicineName").focus();
-    }
+    if (!isOpen) $("manualMedicineName").focus();
 }
 
-// فرم ویرایش قلم سفارش
 function toggleItemEdit(card, open) {
     const form = card.querySelector(".item-edit-form");
     const button = card.querySelector("[data-edit-order-item]");
@@ -965,10 +1079,287 @@ function toggleItemEdit(card, open) {
     button.textContent = open ? "بستن" : "✏️ ویرایش";
 }
 
+// باز و بسته کردن ویرایش فاکتور
+function toggleInvoiceEdit(orderId) {
+    const order = findOrder(orderId);
+    if (!order) return;
+
+    if (!isOrderEditable(order)) {
+        alert("فقط فاکتورهای در وضعیت ordered قابل ویرایش هستند.");
+        return;
+    }
+
+    const id = String(orderId);
+
+    if (editingOrderIds.has(id)) {
+        editingOrderIds.delete(id);
+    } else {
+        editingOrderIds.add(id);
+        expandedOrderIds.add(id);
+    }
+
+    renderSavedOrders();
+}
+
+// ذخیره اطلاعات اصلی فاکتور
+async function saveOrderDetails(orderId, button) {
+    const order = findOrder(orderId);
+    if (!order || !isOrderEditable(order)) {
+        alert("این فاکتور قابل ویرایش نیست.");
+        return;
+    }
+
+    const card = button.closest("[data-order-id]");
+    const supplierId = card.querySelector('[data-order-field="supplier_id"]').value;
+    const supplier = suppliers.find(item => String(item.id) === supplierId);
+
+    if (!supplier) {
+        alert("شرکت پخش را انتخاب کن.");
+        return;
+    }
+
+    const details = {
+        supplier_id: supplier.id,
+        supplier_name: supplier.name,
+        supplier_national_id:
+            card.querySelector('[data-order-field="supplier_national_id"]').value.trim() || null,
+        visitor_name:
+            card.querySelector('[data-order-field="visitor_name"]').value.trim() || null,
+        visitor_phone:
+            card.querySelector('[data-order-field="visitor_phone"]').value.trim() || null,
+        notes:
+            card.querySelector('[data-order-field="notes"]').value.trim() || null,
+        updated_at: new Date().toISOString()
+    };
+
+    button.disabled = true;
+    button.textContent = "در حال ذخیره...";
+
+    try {
+        const result = await db
+            .from("pharmacy_purchase_orders")
+            .update(details)
+            .eq("id", orderId)
+            .eq("pharmacy_id", pharmacyId)
+            .eq("status", "ordered")
+            .select("id");
+
+        if (result.error) throw result.error;
+
+        if (!result.data?.length) {
+            throw new Error("فاکتور به‌روزرسانی نشد؛ ممکن است وضعیت آن تغییر کرده باشد یا مجوز کافی نداشته باشی.");
+        }
+
+        Object.assign(order, details);
+
+        renderSavedOrders();
+        showMessage("اطلاعات فاکتور با موفقیت ذخیره شد.");
+
+    } catch (error) {
+        console.error(error);
+        alert("خطا در ذخیره اطلاعات فاکتور: " + error.message);
+        button.disabled = false;
+        button.textContent = "ذخیره اطلاعات فاکتور";
+    }
+}
+
+// اعتبارسنجی اطلاعات دارو
+function validateMedicineValues(name, quantity, offer) {
+    if (!String(name || "").trim()) {
+        alert("نام دارو را وارد کن.");
+        return false;
+    }
+
+    if (!Number.isInteger(Number(quantity)) || Number(quantity) < 1) {
+        alert("تعداد درخواستی باید حداقل ۱ باشد.");
+        return false;
+    }
+
+    if (!Number.isInteger(Number(offer)) || Number(offer) < 0) {
+        alert("تعداد آفر معتبر نیست.");
+        return false;
+    }
+
+    return true;
+}
+
+// افزودن کسری موجود به فاکتور ثبت‌شده
+async function addShortageToSavedOrder(orderId, button) {
+    const order = findOrder(orderId);
+
+    if (!order || !isOrderEditable(order)) {
+        alert("این فاکتور قابل ویرایش نیست.");
+        return;
+    }
+
+    const card = button.closest("[data-order-id]");
+    const shortageId = Number(
+        card.querySelector(`[data-shortage-for-order="${orderId}"]`).value
+    );
+
+    const quantity = Number(
+        card.querySelector(`[data-shortage-quantity="${orderId}"]`).value
+    );
+
+    const offer = Number(
+        card.querySelector(`[data-shortage-offer="${orderId}"]`).value
+    );
+
+    const expiryDate = card.querySelector(
+        `[data-shortage-expiry="${orderId}"]`
+    ).value;
+
+    const shortage = shortages.find(
+        item => Number(item.id) === shortageId
+    );
+
+    if (!shortage) {
+        alert("داروی انتخاب‌شده در لیست کسری موجود نیست.");
+        return;
+    }
+
+    if (order.items.some(item =>
+        Number(item.shortage_id) === Number(shortage.id)
+    )) {
+        alert("این دارو قبلاً به همین فاکتور اضافه شده است.");
+        return;
+    }
+
+    if (!validateMedicineValues(shortage.name, quantity, offer)) return;
+
+    button.disabled = true;
+    button.textContent = "در حال افزودن...";
+
+    let insertedItemId = null;
+
+    try {
+        const insertResult = await db
+            .from("pharmacy_order_items")
+            .insert({
+                purchase_order_id: order.id,
+                pharmacy_id: pharmacyId,
+                shortage_id: shortage.id,
+                medicine_name: shortage.name,
+                dosage: getDosage(shortage) || null,
+                quantity,
+                offer_quantity: offer,
+                expiry_date: expiryDate || null
+            })
+            .select("id")
+            .single();
+
+        if (insertResult.error) throw insertResult.error;
+        insertedItemId = insertResult.data.id;
+
+        const now = new Date().toISOString();
+
+        const updateResult = await db
+            .from("pharmacy_shortages")
+            .update({
+                status: "ordered",
+                ordered_at: now,
+                updated_at: now
+            })
+            .eq("id", shortage.id)
+            .eq("pharmacy_id", pharmacyId)
+            .eq("status", "waiting")
+            .select("id");
+
+        if (updateResult.error || !updateResult.data?.length) {
+            await db
+                .from("pharmacy_order_items")
+                .delete()
+                .eq("id", insertedItemId)
+                .eq("pharmacy_id", pharmacyId);
+
+            throw updateResult.error || new Error("وضعیت دارو تغییر نکرد. احتمالاً این کسری قبلاً سفارش داده شده است.");
+        }
+
+        await loadShortages();
+        await loadSavedOrders();
+
+        expandedOrderIds.add(String(orderId));
+        editingOrderIds.add(String(orderId));
+        renderSavedOrders();
+
+        showMessage("دارو به فاکتور ثبت‌شده اضافه شد.");
+        alert("دارو با موفقیت به همین فاکتور اضافه شد.");
+
+    } catch (error) {
+        console.error(error);
+        alert("خطا در افزودن دارو به فاکتور: " + error.message);
+        button.disabled = false;
+        button.textContent = "افزودن داروی انتخاب‌شده به این فاکتور";
+    }
+}
+
+// افزودن داروی دستی به فاکتور ثبت‌شده
+async function addManualToSavedOrder(orderId, button) {
+    const order = findOrder(orderId);
+
+    if (!order || !isOrderEditable(order)) {
+        alert("این فاکتور قابل ویرایش نیست.");
+        return;
+    }
+
+    const card = button.closest("[data-order-id]");
+
+    const name = card.querySelector(`[data-manual-name="${orderId}"]`).value.trim();
+    const dosage = card.querySelector(`[data-manual-dosage="${orderId}"]`).value.trim();
+    const quantity = Number(card.querySelector(`[data-manual-quantity="${orderId}"]`).value);
+    const offer = Number(card.querySelector(`[data-manual-offer="${orderId}"]`).value);
+    const expiryDate = card.querySelector(`[data-manual-expiry="${orderId}"]`).value;
+
+    if (!validateMedicineValues(name, quantity, offer)) return;
+
+    button.disabled = true;
+    button.textContent = "در حال افزودن...";
+
+    try {
+        const result = await db
+            .from("pharmacy_order_items")
+            .insert({
+                purchase_order_id: order.id,
+                pharmacy_id: pharmacyId,
+                shortage_id: null,
+                medicine_name: name,
+                dosage: dosage || null,
+                quantity,
+                offer_quantity: offer,
+                expiry_date: expiryDate || null
+            })
+            .select("id")
+            .single();
+
+        if (result.error) throw result.error;
+
+        await loadSavedOrders();
+
+        expandedOrderIds.add(String(orderId));
+        editingOrderIds.add(String(orderId));
+        renderSavedOrders();
+
+        showMessage("داروی دستی به فاکتور اضافه شد.");
+        alert("داروی دستی با موفقیت به فاکتور اضافه شد.");
+
+    } catch (error) {
+        console.error(error);
+        alert("خطا در افزودن داروی دستی: " + error.message);
+        button.disabled = false;
+        button.textContent = "افزودن داروی دستی به این فاکتور";
+    }
+}
+
 // ذخیره ویرایش قلم
 async function saveOrderItem(itemId, button) {
+    const found = findSavedItem(itemId);
+
+    if (!found || !isOrderEditable(found.order)) {
+        alert("این فاکتور قابل ویرایش نیست.");
+        return;
+    }
+
     const card = button.closest("[data-order-item-id]");
-    if (!card) return;
 
     const medicineName = card
         .querySelector('[data-edit-field="medicine_name"]').value.trim();
@@ -985,20 +1376,7 @@ async function saveOrderItem(itemId, button) {
     const expiryDate = card
         .querySelector('[data-edit-field="expiry_date"]').value;
 
-    if (!medicineName) {
-        alert("نام دارو نمی‌تواند خالی باشد.");
-        return;
-    }
-
-    if (!Number.isInteger(quantity) || quantity < 1) {
-        alert("تعداد درخواستی باید حداقل ۱ باشد.");
-        return;
-    }
-
-    if (!Number.isInteger(offer) || offer < 0) {
-        alert("تعداد آفر معتبر نیست.");
-        return;
-    }
+    if (!validateMedicineValues(medicineName, quantity, offer)) return;
 
     button.disabled = true;
     button.textContent = "در حال ذخیره...";
@@ -1014,24 +1392,23 @@ async function saveOrderItem(itemId, button) {
                 expiry_date: expiryDate || null
             })
             .eq("id", itemId)
-            .eq("pharmacy_id", pharmacyId);
+            .eq("pharmacy_id", pharmacyId)
+            .eq("purchase_order_id", found.order.id)
+            .select("id");
 
         if (result.error) throw result.error;
 
-        for (const order of savedOrdersData) {
-            const item = order.items.find(
-                row => Number(row.id) === Number(itemId)
-            );
-
-            if (item) {
-                item.medicine_name = medicineName;
-                item.dosage = dosage || null;
-                item.quantity = quantity;
-                item.offer_quantity = offer;
-                item.expiry_date = expiryDate || null;
-                break;
-            }
+        if (!result.data?.length) {
+            throw new Error("قلم سفارش به‌روزرسانی نشد.");
         }
+
+        Object.assign(found.item, {
+            medicine_name: medicineName,
+            dosage: dosage || null,
+            quantity,
+            offer_quantity: offer,
+            expiry_date: expiryDate || null
+        });
 
         renderSavedOrders();
         showMessage("تغییرات قلم سفارش ذخیره شد.");
@@ -1039,13 +1416,11 @@ async function saveOrderItem(itemId, button) {
     } catch (error) {
         console.error(error);
         alert("خطا در ذخیره تغییرات: " + error.message);
-
         button.disabled = false;
         button.textContent = "ذخیره تغییرات";
     }
 }
 
-// پیدا کردن قلم سفارش در اطلاعات محلی
 function findSavedItem(itemId) {
     for (const order of savedOrdersData) {
         const item = order.items.find(
@@ -1062,7 +1437,6 @@ function findSavedItem(itemId) {
 async function restoreShortage(item, order) {
     const now = new Date().toISOString();
 
-    // داروی قبلیِ کسری: همان رکورد را برمی‌گردانیم.
     if (item.shortage_id) {
         const updateResult = await db
             .from("pharmacy_shortages")
@@ -1078,19 +1452,12 @@ async function restoreShortage(item, order) {
         if (updateResult.error) throw updateResult.error;
 
         if (!updateResult.data?.length) {
-            throw new Error(
-                "رکورد کسری قبلی پیدا نشد یا اجازه بازگرداندن آن وجود ندارد."
-            );
+            throw new Error("رکورد کسری قبلی پیدا نشد یا اجازه بازگرداندن آن وجود ندارد.");
         }
 
-        return {
-            type: "existing",
-            id: item.shortage_id
-        };
+        return { type: "existing", id: item.shortage_id };
     }
 
-    // داروی دستی: یک رکورد کسری جدید ایجاد می‌کنیم.
-    // ستون‌های اجباری dosage_form و unit مقدار معتبر دریافت می‌کنند.
     const dosageForm = String(item.dosage || "").trim() || "سایر";
 
     const insertResult = await db
@@ -1117,13 +1484,9 @@ async function restoreShortage(item, order) {
 
     if (insertResult.error) throw insertResult.error;
 
-    return {
-        type: "new",
-        id: insertResult.data.id
-    };
+    return { type: "new", id: insertResult.data.id };
 }
 
-// برگرداندن تغییر وضعیت در صورت ناموفق بودن حذف قلم
 async function rollbackRestoredShortage(restored) {
     if (!restored) return;
 
@@ -1140,9 +1503,7 @@ async function rollbackRestoredShortage(restored) {
             .eq("id", restored.id)
             .eq("pharmacy_id", pharmacyId);
 
-        if (result.error) {
-            console.error("خطا در بازگردانی وضعیت کسری:", result.error);
-        }
+        if (result.error) console.error("خطا در بازگردانی وضعیت کسری:", result.error);
     } else {
         const result = await db
             .from("pharmacy_shortages")
@@ -1150,13 +1511,10 @@ async function rollbackRestoredShortage(restored) {
             .eq("id", restored.id)
             .eq("pharmacy_id", pharmacyId);
 
-        if (result.error) {
-            console.error("خطا در حذف کسری موقت:", result.error);
-        }
+        if (result.error) console.error("خطا در حذف کسری موقت:", result.error);
     }
 }
 
-// بررسی و حذف فاکتور خالی
 async function deleteEmptyOrder(orderId) {
     const itemsResult = await db
         .from("pharmacy_order_items")
@@ -1166,47 +1524,45 @@ async function deleteEmptyOrder(orderId) {
         .limit(1);
 
     if (itemsResult.error) {
-        throw new Error(
-            "بررسی اقلام باقی‌مانده فاکتور ناموفق بود: " +
-            itemsResult.error.message
-        );
+        throw new Error("بررسی اقلام باقی‌مانده فاکتور ناموفق بود: " +
+            itemsResult.error.message);
     }
 
-    if (itemsResult.data?.length > 0) {
-        return false;
-    }
+    if (itemsResult.data?.length > 0) return false;
 
     const deleteResult = await db
         .from("pharmacy_purchase_orders")
         .delete()
         .eq("id", orderId)
         .eq("pharmacy_id", pharmacyId)
+        .eq("status", "ordered")
         .select("id");
 
     if (deleteResult.error) {
-        throw new Error(
-            "حذف فاکتور خالی ناموفق بود: " +
-            deleteResult.error.message
-        );
+        throw new Error("حذف فاکتور خالی ناموفق بود: " + deleteResult.error.message);
     }
 
     if (!deleteResult.data?.length) {
-        throw new Error(
-            "فاکتور خالی حذف نشد. لطفاً مجوز DELETE و SELECT جدول سفارش‌ها را بررسی کن."
-        );
+        throw new Error("فاکتور خالی حذف نشد یا وضعیت آن اجازه حذف نمی‌دهد.");
     }
 
     expandedOrderIds.delete(String(orderId));
+    editingOrderIds.delete(String(orderId));
 
     return true;
 }
 
-// حذف قلم از فاکتور و بازگرداندن آن به کسری
+// حذف قلم از فاکتور
 async function deleteOrderItem(itemId, button) {
     const found = findSavedItem(itemId);
 
     if (!found) {
         alert("قلم موردنظر پیدا نشد.");
+        return;
+    }
+
+    if (!isOrderEditable(found.order)) {
+        alert("فقط اقلام فاکتورهای ordered قابل حذف هستند.");
         return;
     }
 
@@ -1223,25 +1579,20 @@ async function deleteOrderItem(itemId, button) {
     let itemDeleted = false;
 
     try {
-        // مرحله اول: بازگرداندن دارو به لیست کسری
         restored = await restoreShortage(found.item, found.order);
 
-        // مرحله دوم: حذف قلم از فاکتور
         const deleteResult = await db
             .from("pharmacy_order_items")
             .delete()
             .eq("id", itemId)
             .eq("pharmacy_id", pharmacyId)
+            .eq("purchase_order_id", found.order.id)
             .select("id");
 
-        if (deleteResult.error) {
-            throw deleteResult.error;
-        }
+        if (deleteResult.error) throw deleteResult.error;
 
         if (!deleteResult.data?.length) {
-            throw new Error(
-                "قلم سفارش حذف نشد یا اجازه حذف آن را نداری."
-            );
+            throw new Error("قلم سفارش حذف نشد یا اجازه حذف آن را نداری.");
         }
 
         itemDeleted = true;
@@ -1260,53 +1611,24 @@ async function deleteOrderItem(itemId, button) {
             console.error("خطا در حذف فاکتور خالی:", error);
         }
 
-        let refreshError = null;
-
-        try {
-            await loadShortages();
-            await loadSavedOrders();
-        } catch (error) {
-            refreshError = error;
-            console.error("خطا در تازه‌سازی اطلاعات:", error);
-        }
+        await loadShortages();
+        await loadSavedOrders();
 
         if (emptyOrderDeleted) {
             showMessage("دارو به کسری برگشت و فاکتور خالی حذف شد.");
             alert("دارو به لیست کسری برگشت و فاکتور خالی هم حذف شد.");
         } else if (emptyOrderError) {
-            showMessage(
-                "دارو حذف شد؛ اما حذف فاکتور خالی ناموفق بود.",
-                true
-            );
-
-            alert(
-                "دارو به لیست کسری برگشت و از فاکتور حذف شد؛ " +
-                "اما خود فاکتور خالی حذف نشد.\n\nعلت: " +
-                emptyOrderError.message
-            );
+            showMessage("دارو حذف شد؛ اما حذف فاکتور خالی ناموفق بود.", true);
+            alert("دارو حذف شد؛ اما فاکتور خالی حذف نشد: " + emptyOrderError.message);
         } else {
             showMessage("دارو حذف و به لیست کسری‌ها بازگردانده شد.");
             alert("دارو با موفقیت به لیست کسری داروها برگشت.");
         }
 
-        if (refreshError) {
-            showMessage(
-                "عملیات حذف انجام شد؛ اما تازه‌سازی صفحه با خطا مواجه شد.",
-                true
-            );
-
-            alert(
-                "عملیات حذف انجام شد، اما بارگذاری مجدد اطلاعات ناموفق بود:\n" +
-                refreshError.message
-            );
-        }
-
     } catch (error) {
         console.error(error);
 
-        if (!itemDeleted) {
-            await rollbackRestoredShortage(restored);
-        }
+        if (!itemDeleted) await rollbackRestoredShortage(restored);
 
         alert("خطا در حذف و بازگرداندن دارو: " + error.message);
 
@@ -1318,14 +1640,45 @@ async function deleteOrderItem(itemId, button) {
 // رویدادهای سفارش‌های ثبت‌شده
 $("savedOrders").addEventListener("click", event => {
     const invoiceButton = event.target.closest("[data-toggle-invoice]");
-
     if (invoiceButton) {
         toggleInvoice(invoiceButton.dataset.toggleInvoice);
         return;
     }
 
-    const deleteButton = event.target.closest("[data-delete-order-item]");
+    const invoiceEditButton = event.target.closest("[data-edit-invoice]");
+    if (invoiceEditButton) {
+        toggleInvoiceEdit(invoiceEditButton.dataset.editInvoice);
+        return;
+    }
 
+    const saveDetailsButton = event.target.closest("[data-save-order-details]");
+    if (saveDetailsButton) {
+        saveOrderDetails(
+            Number(saveDetailsButton.dataset.saveOrderDetails),
+            saveDetailsButton
+        );
+        return;
+    }
+
+    const addShortageButton = event.target.closest("[data-add-shortage-to-order]");
+    if (addShortageButton) {
+        addShortageToSavedOrder(
+            Number(addShortageButton.dataset.addShortageToOrder),
+            addShortageButton
+        );
+        return;
+    }
+
+    const addManualButton = event.target.closest("[data-add-manual-to-order]");
+    if (addManualButton) {
+        addManualToSavedOrder(
+            Number(addManualButton.dataset.addManualToOrder),
+            addManualButton
+        );
+        return;
+    }
+
+    const deleteButton = event.target.closest("[data-delete-order-item]");
     if (deleteButton) {
         deleteOrderItem(
             Number(deleteButton.dataset.deleteOrderItem),
@@ -1335,7 +1688,6 @@ $("savedOrders").addEventListener("click", event => {
     }
 
     const editButton = event.target.closest("[data-edit-order-item]");
-
     if (editButton) {
         const card = editButton.closest("[data-order-item-id]");
         const form = card.querySelector(".item-edit-form");
@@ -1344,7 +1696,6 @@ $("savedOrders").addEventListener("click", event => {
     }
 
     const cancelButton = event.target.closest("[data-cancel-order-item]");
-
     if (cancelButton) {
         const card = cancelButton.closest("[data-order-item-id]");
         toggleItemEdit(card, false);
@@ -1352,7 +1703,6 @@ $("savedOrders").addEventListener("click", event => {
     }
 
     const saveButton = event.target.closest("[data-save-order-item]");
-
     if (saveButton) {
         saveOrderItem(
             Number(saveButton.dataset.saveOrderItem),
@@ -1361,14 +1711,13 @@ $("savedOrders").addEventListener("click", event => {
     }
 });
 
-// افزودن از لیست کسری
+// افزودن دارو از لیست کسری به سبد سفارش جدید
 $("shortageList").addEventListener("click", event => {
     const button = event.target.closest("[data-add-shortage]");
     if (!button) return;
     addShortageToCart(Number(button.dataset.addShortage));
 });
 
-// حذف از سبد
 $("orderCart").addEventListener("click", event => {
     const button = event.target.closest("[data-remove-cart]");
     if (!button) return;
@@ -1403,7 +1752,7 @@ $("orderCart").addEventListener("drop", event => {
     if (id) addShortageToCart(id);
 });
 
-// راه‌اندازی صفحه
+// راه‌اندازی
 async function init() {
     try {
         if (!CONFIG || !CONFIG.url || !CONFIG.anonKey) {
@@ -1414,20 +1763,13 @@ async function init() {
             throw new Error("کتابخانه اتصال به پایگاه داده بارگذاری نشده است.");
         }
 
-        db = window.supabase.createClient(
-            CONFIG.url,
-            CONFIG.anonKey
-        );
+        db = window.supabase.createClient(CONFIG.url, CONFIG.anonKey);
 
         const authResult = await db.auth.getUser();
-
         if (authResult.error) throw authResult.error;
 
         currentUser = authResult.data.user;
-
-        if (!currentUser) {
-            throw new Error("ابتدا وارد حساب کاربری شو.");
-        }
+        if (!currentUser) throw new Error("ابتدا وارد حساب کاربری شو.");
 
         pharmacyId = await findPharmacy();
 
@@ -1447,8 +1789,7 @@ async function init() {
 $("supplierSelect").addEventListener("change", showSupplierDetails);
 
 $("saveSupplierDetailsBtn").addEventListener(
-    "click",
-    saveSupplierDetails
+    "click", saveSupplierDetails
 );
 
 $("addSupplierBtn").addEventListener("click", () => {
@@ -1469,36 +1810,27 @@ $("supplierModal").addEventListener("click", event => {
 });
 
 $("shortageSearch").addEventListener("input", renderShortages);
-
 $("saveOrderBtn").addEventListener("click", saveOrder);
 
 $("savedOrdersMainToggle").addEventListener(
-    "click",
-    toggleMainSavedOrders
+    "click", toggleMainSavedOrders
 );
 
-$("shortageMainToggle").addEventListener(
-    "click",
-    toggleShortages
-);
+$("shortageMainToggle").addEventListener("click", toggleShortages);
 
 $("manualMedicineToggle").addEventListener(
-    "click",
-    toggleManualMedicine
+    "click", toggleManualMedicine
 );
 
 $("addManualMedicineBtn").addEventListener(
-    "click",
-    addManualMedicine
+    "click", addManualMedicine
 );
 
 $("savedSearchMode").addEventListener("change", updateSearchFields);
-
 $("savedMedicineSearch").addEventListener("input", renderSavedOrders);
 $("savedSupplierSearch").addEventListener("input", renderSavedOrders);
 
 updateSearchFields();
-
 init();
 
 })();
