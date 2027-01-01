@@ -1,9 +1,8 @@
 
-const EMPLOYEE_KEY = "pharmacy_employees_v1";
-const PHARMACY_ID = 1;
-
 let employees = [];
 let permissionsByEmployee = {};
+let pharmacyId = null;
+let isLoading = false;
 
 const MODULES = [
     { key: "tasks", label: "وظایف" },
@@ -52,16 +51,47 @@ function getEmployeePermissions(employeeId) {
 }
 
 function getPermission(employeeId, module, action) {
-    const rows = getEmployeePermissions(employeeId);
-
-    const row = rows.find(item => item.module === module);
+    const row = getEmployeePermissions(employeeId)
+        .find(item => item.module === module);
 
     return row ? row[action] === true : false;
+}
+
+async function loadManagerPharmacy() {
+    const { data: sessionData, error: sessionError } =
+        await db.auth.getSession();
+
+    if (sessionError || !sessionData.session) {
+        throw new Error("ابتدا وارد حساب مدیر شوید.");
+    }
+
+    const userId = sessionData.session.user.id;
+
+    const { data: membership, error } = await db
+        .from("pharmacy_members")
+        .select("pharmacy_id, role")
+        .eq("user_id", userId)
+        .eq("role", "manager")
+        .maybeSingle();
+
+    if (error) {
+        console.error("Membership error:", error);
+        throw new Error("تشخیص داروخانه مدیر ناموفق بود.");
+    }
+
+    if (!membership) {
+        throw new Error("این صفحه فقط برای مدیر داروخانه قابل استفاده است.");
+    }
+
+    pharmacyId = membership.pharmacy_id;
+
+    return sessionData.session;
 }
 
 function createPermissionPanel(employee) {
     const panel = document.createElement("div");
     panel.className = "employee-permissions";
+
     panel.style.cssText = `
         display:none;
         margin-top:15px;
@@ -81,6 +111,7 @@ function createPermissionPanel(employee) {
     panel.appendChild(description);
 
     const table = document.createElement("div");
+
     table.style.cssText = `
         display:grid;
         grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
@@ -89,6 +120,7 @@ function createPermissionPanel(employee) {
 
     MODULES.forEach(module => {
         const moduleBox = document.createElement("div");
+
         moduleBox.style.cssText = `
             background:white;
             padding:10px;
@@ -102,6 +134,7 @@ function createPermissionPanel(employee) {
 
         ACTIONS.forEach(action => {
             const label = document.createElement("label");
+
             label.style.cssText = `
                 display:flex;
                 align-items:center;
@@ -122,7 +155,11 @@ function createPermissionPanel(employee) {
                 action.key
             );
 
-            label.append(checkbox, document.createTextNode(action.label));
+            label.append(
+                checkbox,
+                document.createTextNode(action.label)
+            );
+
             moduleBox.appendChild(label);
         });
 
@@ -181,10 +218,17 @@ function renderEmployees() {
         heading.append(title, role);
 
         const details = document.createElement("p");
+
         details.textContent =
             "نام کاربری: " + (employee.username || "ثبت نشده") +
             " | شیفت: " + (employee.shift || "چرخشی") +
             " | تماس: " + (employee.phone || "ثبت نشده");
+
+        const status = document.createElement("p");
+
+        status.textContent = employee.is_active
+            ? "وضعیت: فعال"
+            : "وضعیت: غیرفعال";
 
         const actions = document.createElement("div");
         actions.className = "task-actions";
@@ -210,20 +254,25 @@ function renderEmployees() {
                 isOpen ? "مدیریت دسترسی" : "بستن دسترسی‌ها";
         };
 
-        const deleteButton = document.createElement("button");
-        deleteButton.type = "button";
-        deleteButton.textContent = "حذف";
-        deleteButton.onclick = () => deleteEmployee(employee);
+        const statusButton = document.createElement("button");
+        statusButton.type = "button";
+
+        statusButton.textContent = employee.is_active
+            ? "غیرفعال‌سازی"
+            : "فعال‌سازی";
+
+        statusButton.onclick = () => toggleEmployeeStatus(employee);
 
         actions.append(
             editButton,
             permissionButton,
-            deleteButton
+            statusButton
         );
 
         card.append(
             heading,
             details,
+            status,
             actions,
             permissionPanel
         );
@@ -233,60 +282,60 @@ function renderEmployees() {
 }
 
 async function loadEmployees() {
-    const { data: sessionData, error: sessionError } =
-        await db.auth.getSession();
+    try {
+        await loadManagerPharmacy();
 
-    if (sessionError || !sessionData.session) {
-        alert("ابتدا باید وارد حساب مدیر شوید.");
-        return;
-    }
-
-    const { data, error } = await db
-        .from("pharmacy_employees")
-        .select("*")
-        .eq("pharmacy_id", PHARMACY_ID)
-        .order("id", { ascending: false });
-
-    if (error) {
-        console.error(error);
-        alert("دریافت فهرست کارکنان ناموفق بود.");
-        return;
-    }
-
-    employees = data || [];
-
-    const { data: permissionData, error: permissionError } =
-        await db
-            .from("pharmacy_employee_permissions")
+        const { data, error } = await db
+            .from("pharmacy_employees")
             .select("*")
-            .eq("pharmacy_id", PHARMACY_ID);
+            .eq("pharmacy_id", pharmacyId)
+            .order("id", { ascending: false });
 
-    if (permissionError) {
-        console.error("خطا در دریافت دسترسی‌ها:", permissionError);
+        if (error) {
+            console.error(error);
+            throw new Error("دریافت فهرست کارکنان ناموفق بود.");
+        }
 
-        alert(
-            "فهرست کارکنان دریافت شد، اما دریافت دسترسی‌ها ناموفق بود. " +
-            "دسترسی‌های دیتابیس را بررسی کنید."
-        );
+        employees = data || [];
 
-        permissionsByEmployee = {};
-    } else {
-        permissionsByEmployee = {};
+        const { data: permissionData, error: permissionError } =
+            await db
+                .from("pharmacy_employee_permissions")
+                .select("*")
+                .eq("pharmacy_id", pharmacyId);
 
-        (permissionData || []).forEach(permission => {
-            if (!permissionsByEmployee[permission.employee_id]) {
-                permissionsByEmployee[permission.employee_id] = [];
-            }
+        if (permissionError) {
+            console.error("Permission load error:", permissionError);
 
-            permissionsByEmployee[permission.employee_id].push(permission);
-        });
+            permissionsByEmployee = {};
+
+            alert(
+                "فهرست کارکنان دریافت شد، اما دریافت دسترسی‌ها ناموفق بود."
+            );
+        } else {
+            permissionsByEmployee = {};
+
+            (permissionData || []).forEach(permission => {
+                if (!permissionsByEmployee[permission.employee_id]) {
+                    permissionsByEmployee[permission.employee_id] = [];
+                }
+
+                permissionsByEmployee[permission.employee_id].push(permission);
+            });
+        }
+
+        renderEmployees();
+
+    } catch (error) {
+        console.error(error);
+        alert(error.message || "بارگذاری اطلاعات ناموفق بود.");
     }
-
-    renderEmployees();
 }
 
 async function createEmployee(event) {
     event.preventDefault();
+
+    if (isLoading) return;
 
     const name = nameInput.value.trim();
 
@@ -295,33 +344,33 @@ async function createEmployee(event) {
         return;
     }
 
-    const username = prompt("نام کاربری کارمند:");
-    if (username === null) return;
+    const password = prompt(
+        "رمز عبور اولیه کارمند را وارد کنید (حداقل ۸ کاراکتر):"
+    );
 
-    const normalizedUsername = username.trim().toLowerCase();
-
-    if (!/^[a-z0-9._-]{3,30}$/.test(normalizedUsername)) {
-        alert("نام کاربری باید ۳ تا ۳۰ کاراکتر انگلیسی، عدد یا نقطه باشد.");
-        return;
-    }
-
-    const password = prompt("رمز عبور کارمند:");
     if (password === null) return;
 
-    if (password.length < 6) {
-        alert("رمز عبور باید حداقل ۶ کاراکتر باشد.");
+    if (password.length < 8) {
+        alert("رمز عبور باید حداقل ۸ کاراکتر باشد.");
         return;
     }
 
-    const { data: sessionData, error: sessionError } =
-        await db.auth.getSession();
-
-    if (sessionError || !sessionData.session) {
-        alert("ابتدا وارد حساب مدیر شوید.");
+    if (password.length > 72) {
+        alert("رمز عبور بیش از حد طولانی است.");
         return;
     }
+
+    isLoading = true;
+
+    const submitButton = form.querySelector(
+        'button[type="submit"], input[type="submit"]'
+    );
+
+    if (submitButton) submitButton.disabled = true;
 
     try {
+        const session = await loadManagerPharmacy();
+
         const response = await fetch(
             config.url + "/functions/v1/create-employee-account",
             {
@@ -329,13 +378,10 @@ async function createEmployee(event) {
                 headers: {
                     "Content-Type": "application/json",
                     "apikey": config.anonKey,
-                    "Authorization":
-                        "Bearer " + sessionData.session.access_token
+                    "Authorization": "Bearer " + session.access_token
                 },
                 body: JSON.stringify({
-                    pharmacy_id: PHARMACY_ID,
                     name,
-                    username: normalizedUsername,
                     password,
                     role: roleInput.value,
                     shift: shiftInput.value,
@@ -347,22 +393,32 @@ async function createEmployee(event) {
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-            console.error(result);
-            alert(result.error || "ساخت حساب کارمند ناموفق بود.");
-            return;
+            console.error("Create employee error:", result);
+            throw new Error(
+                result.error || "ساخت حساب کارمند ناموفق بود."
+            );
         }
 
+        const username = result.employee?.username;
+
         alert(
-            "حساب کارمند ساخته شد.\nنام کاربری: " +
-            normalizedUsername
+            "حساب کارمند با موفقیت ساخته شد.\n\n" +
+            "نام کاربری: " + (username || "نامشخص") +
+            "\nرمز عبور همان رمزی است که وارد کردید."
         );
 
         form.reset();
+
         await loadEmployees();
 
     } catch (error) {
         console.error(error);
-        alert("ارتباط با سرور برقرار نشد.");
+        alert(error.message || "ارتباط با سرور برقرار نشد.");
+
+    } finally {
+        isLoading = false;
+
+        if (submitButton) submitButton.disabled = false;
     }
 }
 
@@ -370,17 +426,19 @@ async function editEmployee(employee) {
     const name = prompt("نام کارمند:", employee.name);
     if (name === null) return;
 
-    const role = prompt("سمت:", employee.role);
+    const role = prompt("سمت:", employee.role || "");
     if (role === null) return;
 
-    const shift = prompt("شیفت:", employee.shift);
+    const shift = prompt("شیفت:", employee.shift || "");
     if (shift === null) return;
 
-    const phone = prompt(
-        "شماره تماس:",
-        employee.phone || ""
-    );
+    const phone = prompt("شماره تماس:", employee.phone || "");
     if (phone === null) return;
+
+    if (name.trim().length < 2) {
+        alert("نام کارمند معتبر نیست.");
+        return;
+    }
 
     const { error } = await db
         .from("pharmacy_employees")
@@ -388,10 +446,10 @@ async function editEmployee(employee) {
             name: name.trim(),
             role: role.trim(),
             shift: shift.trim(),
-            phone: phone.trim()
+            phone: phone.trim() || null
         })
         .eq("id", employee.id)
-        .eq("pharmacy_id", PHARMACY_ID);
+        .eq("pharmacy_id", pharmacyId);
 
     if (error) {
         console.error(error);
@@ -403,24 +461,34 @@ async function editEmployee(employee) {
     await loadEmployees();
 }
 
-async function deleteEmployee(employee) {
-    if (!confirm("آیا از حذف این کارمند مطمئن هستید؟")) {
-        return;
-    }
+async function toggleEmployeeStatus(employee) {
+    const nextStatus = !employee.is_active;
+
+    const message = nextStatus
+        ? "آیا می‌خواهید این کارمند دوباره فعال شود؟"
+        : "آیا می‌خواهید این کارمند غیرفعال شود؟";
+
+    if (!confirm(message)) return;
 
     const { error } = await db
         .from("pharmacy_employees")
-        .delete()
+        .update({
+            is_active: nextStatus,
+            updated_at: new Date().toISOString()
+        })
         .eq("id", employee.id)
-        .eq("pharmacy_id", PHARMACY_ID);
+        .eq("pharmacy_id", pharmacyId);
 
     if (error) {
         console.error(error);
-        alert("حذف کارمند انجام نشد.");
+        alert("تغییر وضعیت کارمند انجام نشد.");
         return;
     }
 
-    alert("رکورد کارمند حذف شد.");
+    alert(nextStatus
+        ? "کارمند فعال شد."
+        : "کارمند غیرفعال شد.");
+
     await loadEmployees();
 }
 
@@ -429,18 +497,13 @@ async function saveEmployeePermissions(employee, panel, button) {
     button.textContent = "در حال ذخیره...";
 
     try {
-        const { data: sessionData, error: sessionError } =
-            await db.auth.getSession();
-
-        if (sessionError || !sessionData.session) {
-            throw new Error("نشست کاربری معتبر نیست. دوباره وارد شوید.");
-        }
+        await loadManagerPharmacy();
 
         const existingRows = getEmployeePermissions(employee.id);
 
         for (const module of MODULES) {
             const row = {
-                pharmacy_id: PHARMACY_ID,
+                pharmacy_id: pharmacyId,
                 employee_id: employee.id,
                 module: module.key
             };
@@ -450,7 +513,9 @@ async function saveEmployeePermissions(employee, panel, button) {
                     `input[data-module="${module.key}"][data-action="${action.key}"]`
                 );
 
-                row[action.key] = checkbox ? checkbox.checked : false;
+                row[action.key] = checkbox
+                    ? checkbox.checked
+                    : false;
             });
 
             const existing = existingRows.find(
@@ -469,7 +534,7 @@ async function saveEmployeePermissions(employee, panel, button) {
                         can_delete: row.can_delete
                     })
                     .eq("id", existing.id)
-                    .eq("pharmacy_id", PHARMACY_ID)
+                    .eq("pharmacy_id", pharmacyId)
                     .eq("employee_id", employee.id);
             } else {
                 result = await db
@@ -483,15 +548,16 @@ async function saveEmployeePermissions(employee, panel, button) {
         }
 
         alert("دسترسی‌های " + employee.name + " ذخیره شد.");
+
         await loadEmployees();
 
     } catch (error) {
-        console.error("خطا در ذخیره دسترسی‌ها:", error);
+        console.error("Permission save error:", error);
 
         alert(
             "ذخیره دسترسی‌ها ناموفق بود.\n" +
             (error.message || "خطای نامشخص") +
-            "\n\nسیاست‌های RLS جدول pharmacy_employee_permissions را بررسی کنید."
+            "\nسیاست‌های RLS جدول دسترسی‌ها را بررسی کنید."
         );
 
     } finally {
