@@ -1,3 +1,4 @@
+
 (() => {
 "use strict";
 
@@ -182,7 +183,7 @@ async function loadOrders() {
             const ordered = toNumber(item.quantity);
             const receivedTotal = total.received + total.offer;
 
-            // اشانتیون نیز جزو تعداد تحویل‌شده محسوب می‌شود.
+            // تحویل عادی و اشانتیون هر دو جزو مقدار دریافتی هستند.
             const remaining = Math.max(0, ordered - receivedTotal);
 
             return {
@@ -346,6 +347,136 @@ function getFilteredOrders() {
     });
 }
 
+// ساخت وضعیت اولیه هر قلم
+function renderMedicineStatus(item) {
+    const ordered = toNumber(item.quantity);
+    const received = toNumber(item.total_delivered);
+    const remaining = Math.max(0, ordered - received);
+
+    if (remaining === 0) {
+        return `
+            <span class="medicine-check-status complete"
+                data-item-status="${Number(item.id)}">
+                <span class="status-icon">✓</span>
+                تحویل کامل
+            </span>
+        `;
+    }
+
+    return `
+        <span class="medicine-check-status"
+            data-item-status="${Number(item.id)}">
+            <span class="status-icon">✎</span>
+            باقی‌مانده ${number(remaining)} عدد
+        </span>
+    `;
+}
+
+// نمایش اقلام یک فاکتور
+function renderMedicineItem(item) {
+    const itemId = Number(item.id);
+    const ordered = toNumber(item.quantity);
+    const normalReceived = toNumber(item.received_total);
+    const offerReceived = toNumber(item.offer_total);
+    const totalReceived = normalReceived + offerReceived;
+    const remaining = Math.max(0, ordered - totalReceived);
+    const isComplete = remaining === 0;
+
+    return `
+        <div class="medicine-row"
+            data-delivery-item="${itemId}">
+
+            <h4>${escapeHTML(item.medicine_name)}</h4>
+
+            <div class="medicine-info">
+                <span>دوز: ${escapeHTML(item.dosage || "—")}</span>
+                <span>تعداد سفارش: ${number(ordered)}</span>
+                <span>تحویل عادی قبلی: ${number(normalReceived)}</span>
+                <span>اشانتیون قبلی: ${number(offerReceived)}</span>
+                <span>مجموع دریافتی: ${number(totalReceived)}</span>
+                <span>باقی‌مانده: ${number(remaining)}</span>
+            </div>
+
+            <div class="medicine-check-row">
+                <div class="medicine-check-info">
+                    ${renderMedicineStatus(item)}
+                </div>
+
+                ${!isComplete ? `
+                    <button type="button"
+                        class="edit-medicine-btn"
+                        data-toggle-editor="${itemId}"
+                        aria-label="ویرایش مقدار تحویل"
+                        title="ویرایش مقدار تحویل">
+                        ✎
+                    </button>
+                ` : ""}
+            </div>
+
+            ${!isComplete ? `
+                <div class="medicine-editor hidden"
+                    data-editor="${itemId}">
+
+                    <p class="medicine-editor-title">
+                        ثبت مقدار دریافتی در این مرحله
+                    </p>
+
+                    <div class="delivery-inputs">
+                        <div class="field">
+                            <label>تعداد تحویل عادی</label>
+                            <input type="number"
+                                min="0"
+                                max="${remaining}"
+                                step="1"
+                                inputmode="numeric"
+                                data-received="${itemId}"
+                                value="0">
+                        </div>
+
+                        <div class="field">
+                            <label>تعداد اشانتیون</label>
+                            <input type="number"
+                                min="0"
+                                max="${remaining}"
+                                step="1"
+                                inputmode="numeric"
+                                data-offer="${itemId}"
+                                value="0">
+                        </div>
+
+                        <div class="field">
+                            <label>تاریخ انقضا</label>
+                            <input type="date"
+                                data-expiry="${itemId}">
+                        </div>
+                    </div>
+
+                    <div class="delivery-total"
+                        data-preview="${itemId}">
+                        مجموع این مرحله: ۰ عدد
+                        | حداکثر مجاز: ${number(remaining)} عدد
+                    </div>
+
+                    <label class="confirm-delivery"
+                        data-confirm-label="${itemId}">
+                        <input type="checkbox"
+                            data-confirm="${itemId}">
+                        <span>
+                            مقدار واقعی دریافتی این قلم را بررسی و تأیید می‌کنم.
+                        </span>
+                    </label>
+
+                </div>
+            ` : `
+                <p class="tag success" style="margin-top:12px">
+                    مقدار این قلم به‌طور کامل تحویل شده است.
+                </p>
+            `}
+
+        </div>
+    `;
+}
+
 // نمایش فاکتورها
 function renderOrders() {
     const list = $("ordersList");
@@ -405,64 +536,7 @@ function renderOrders() {
                 <details class="order-details">
                     <summary>مشاهده اقلام و ثبت تحویل</summary>
 
-                    ${order.items.map(item => `
-                        <div class="medicine-row"
-                            data-delivery-item="${Number(item.id)}">
-
-                            <h4>${escapeHTML(item.medicine_name)}</h4>
-
-                            <div class="medicine-info">
-                                <span>دوز: ${escapeHTML(item.dosage || "—")}</span>
-                                <span>سفارش: ${number(item.quantity)}</span>
-                                <span>تحویل عادی: ${number(item.received_total)}</span>
-                                <span>اشانتیون: ${number(item.offer_total)}</span>
-                                <span>مجموع دریافتی: ${number(item.total_delivered)}</span>
-                                <span>باقی‌مانده: ${number(item.remaining)}</span>
-                            </div>
-
-                            ${item.remaining > 0 ? `
-                                <div class="delivery-inputs">
-                                    <div class="field">
-                                        <label>تعداد تحویل عادی</label>
-                                        <input type="number"
-                                            min="0"
-                                            max="${item.remaining}"
-                                            step="1"
-                                            inputmode="numeric"
-                                            data-received="${Number(item.id)}"
-                                            value="0">
-                                    </div>
-
-                                    <div class="field">
-                                        <label>تعداد اشانتیون</label>
-                                        <input type="number"
-                                            min="0"
-                                            max="${item.remaining}"
-                                            step="1"
-                                            inputmode="numeric"
-                                            data-offer="${Number(item.id)}"
-                                            value="0">
-                                    </div>
-
-                                    <div class="field">
-                                        <label>تاریخ انقضا</label>
-                                        <input type="date"
-                                            data-expiry="${Number(item.id)}">
-                                    </div>
-                                </div>
-
-                                <div class="delivery-total"
-                                    data-preview="${Number(item.id)}">
-                                    مجموع این مرحله: ۰ عدد
-                                    | حداکثر مجاز: ${number(item.remaining)} عدد
-                                </div>
-                            ` : `
-                                <p class="tag success">
-                                    این قلم کامل تحویل شده است.
-                                </p>
-                            `}
-                        </div>
-                    `).join("")}
+                    ${order.items.map(renderMedicineItem).join("")}
 
                     ${order.delivery_status !== "delivered" ? `
                         <div class="delivery-form">
@@ -472,6 +546,11 @@ function renderOrders() {
                                     data-delivery-notes="${Number(order.id)}"
                                     placeholder="توضیحات اختیاری"></textarea>
                             </div>
+
+                            <p class="muted">
+                                فقط اقلامی ثبت می‌شوند که تعداد دریافتی آن‌ها
+                                را وارد کرده و تأیید کرده باشید.
+                            </p>
 
                             <button type="button"
                                 data-save-delivery="${Number(order.id)}"
@@ -484,6 +563,113 @@ function renderOrders() {
             </article>
         `;
     }).join("");
+}
+
+// بروزرسانی وضعیت نمایشی یک قلم پس از ورود تعداد
+function updateMedicinePreview(card, itemId) {
+    const order = orders.find(
+        item => Number(item.id) === Number(card.dataset.orderId)
+    );
+
+    const medicine = order?.items.find(
+        item => Number(item.id) === Number(itemId)
+    );
+
+    if (!medicine) return;
+
+    const normalInput = card.querySelector(
+        `[data-received="${itemId}"]`
+    );
+
+    const offerInput = card.querySelector(
+        `[data-offer="${itemId}"]`
+    );
+
+    const preview = card.querySelector(
+        `[data-preview="${itemId}"]`
+    );
+
+    const checkbox = card.querySelector(
+        `[data-confirm="${itemId}"]`
+    );
+
+    const confirmLabel = card.querySelector(
+        `[data-confirm-label="${itemId}"]`
+    );
+
+    const status = card.querySelector(
+        `[data-item-status="${itemId}"]`
+    );
+
+    if (!normalInput || !offerInput || !preview) return;
+
+    const normal = toNumber(normalInput.value);
+    const offer = toNumber(offerInput.value);
+    const currentStage = normal + offer;
+
+    const previousTotal = toNumber(medicine.total_delivered);
+    const ordered = toNumber(medicine.quantity);
+    const remaining = toNumber(medicine.remaining);
+
+    const finalTotal = previousTotal + currentStage;
+    const invalid =
+        !Number.isInteger(normal) ||
+        !Number.isInteger(offer) ||
+        normal < 0 ||
+        offer < 0 ||
+        currentStage > remaining;
+
+    preview.textContent =
+        "مجموع این مرحله: " + number(currentStage) +
+        " عدد | مجموع پس از این مرحله: " + number(finalTotal) +
+        " از " + number(ordered) +
+        " | مانده: " + number(Math.max(0, ordered - finalTotal));
+
+    preview.classList.toggle("invalid", invalid);
+    preview.classList.toggle(
+        "valid",
+        !invalid && currentStage > 0 && checkbox?.checked
+    );
+
+    if (confirmLabel) {
+        confirmLabel.classList.toggle(
+            "confirmed",
+            Boolean(checkbox?.checked)
+        );
+    }
+
+    if (status) {
+        const complete = finalTotal >= ordered && !invalid;
+        const confirmed = Boolean(checkbox?.checked);
+
+        if (complete && confirmed) {
+            status.classList.add("complete");
+            status.innerHTML = `
+                <span class="status-icon">✓</span>
+                تحویل کامل و تأیید شد
+            `;
+        } else {
+            status.classList.remove("complete");
+
+            if (currentStage > 0 && confirmed && !invalid) {
+                status.innerHTML = `
+                    <span class="status-icon">✎</span>
+                    تحویل این مرحله تأیید شد؛
+                    مانده ${number(Math.max(0, ordered - finalTotal))}
+                `;
+            } else if (complete && !confirmed) {
+                status.innerHTML = `
+                    <span class="status-icon">✎</span>
+                    آماده تکمیل؛ منتظر تأیید
+                `;
+            } else {
+                status.innerHTML = `
+                    <span class="status-icon">✎</span>
+                    باقی‌مانده ${number(Math.max(0, ordered - finalTotal))}
+                `;
+            }
+        }
+    }
 }
 
 // نمایش تاریخچه
@@ -705,20 +891,24 @@ async function saveDelivery(orderId, button) {
     const deliveryItems = [];
 
     for (const item of order.items) {
+        if (toNumber(item.remaining) <= 0) continue;
+
         const receivedInput = card.querySelector(
             `[data-received="${item.id}"]`
         );
-
-        if (!receivedInput) continue;
-
-        const received = Number(receivedInput.value || 0);
 
         const offerInput = card.querySelector(
             `[data-offer="${item.id}"]`
         );
 
-        const offer = Number(offerInput?.value || 0);
+        const confirmInput = card.querySelector(
+            `[data-confirm="${item.id}"]`
+        );
 
+        if (!receivedInput || !offerInput) continue;
+
+        const received = Number(receivedInput.value || 0);
+        const offer = Number(offerInput.value || 0);
         const expiry = card.querySelector(
             `[data-expiry="${item.id}"]`
         )?.value || null;
@@ -737,35 +927,51 @@ async function saveDelivery(orderId, button) {
                 "تعداد اشانتیون برای " +
                 item.medicine_name + " معتبر نیست."
             );
-            offerInput?.focus();
+            offerInput.focus();
             return;
         }
 
-        // مجموع عادی و اشانتیون نباید از مانده سفارش بیشتر شود.
-        if (received + offer > item.remaining) {
+        const stageTotal = received + offer;
+
+        if (stageTotal > item.remaining) {
             alert(
                 "مجموع تحویل عادی و اشانتیون برای " +
                 item.medicine_name +
                 " بیشتر از مقدار باقی‌مانده است.\n\n" +
                 "مقدار باقی‌مانده: " + number(item.remaining) +
-                "\nمجموع واردشده: " + number(received + offer)
+                "\nمجموع واردشده: " + number(stageTotal)
             );
             receivedInput.focus();
             return;
         }
 
-        if (received > 0 || offer > 0) {
-            deliveryItems.push({
-                item,
-                received,
-                offer,
-                expiry
-            });
+        // قلمی که در این مرحله هیچ دریافتی ندارد ثبت نمی‌شود.
+        if (stageTotal === 0) continue;
+
+        // مقدار واردشده باید صریحاً توسط کاربر تأیید شده باشد.
+        if (!confirmInput?.checked) {
+            alert(
+                "لطفاً مقدار دریافتی داروی «" +
+                item.medicine_name +
+                "» را بررسی و تیک تأیید آن را فعال کن."
+            );
+
+            confirmInput?.focus();
+            return;
         }
+
+        deliveryItems.push({
+            item,
+            received,
+            offer,
+            expiry
+        });
     }
 
     if (!deliveryItems.length) {
-        alert("حداقل تعداد عادی یا اشانتیون یک دارو را وارد کن.");
+        alert(
+            "برای ثبت تحویل، حداقل مقدار دریافتی یک دارو را وارد و تأیید کن."
+        );
         return;
     }
 
@@ -818,7 +1024,7 @@ async function saveDelivery(orderId, button) {
 
         itemsInserted = true;
 
-        // پس از ثبت موفق اقلام، کسری‌ها را بروزرسانی می‌کنیم.
+        // بروزرسانی کسری‌ها
         const shortageErrors = [];
 
         for (const row of deliveryItems) {
@@ -853,14 +1059,17 @@ async function saveDelivery(orderId, button) {
                 .select("id");
 
             if (updateOrder.error) {
-                console.error("Order status update error:", updateOrder.error);
+                console.error(
+                    "Order status update error:",
+                    updateOrder.error
+                );
+
                 shortageErrors.push(
                     "وضعیت فاکتور در جدول سفارش بروزرسانی نشد."
                 );
             }
         }
 
-        // بارگذاری مجدد اطلاعات
         await loadOrders();
         await loadHistory();
 
@@ -905,6 +1114,7 @@ async function saveDelivery(orderId, button) {
 
             if (cleanup.error) {
                 console.error("Delivery cleanup error:", cleanup.error);
+
                 cleanupMessage =
                     "\nهمچنین حذف سربرگ ناقص ممکن نشد؛ آن را در دیتابیس بررسی کن.";
             }
@@ -918,7 +1128,6 @@ async function saveDelivery(orderId, button) {
 
         showMessage("ثبت تحویل با خطا مواجه شد.", true);
 
-        // اگر اقلام ثبت شده باشند، تاریخچه را دوباره دریافت می‌کنیم.
         if (itemsInserted) {
             try {
                 await loadOrders();
@@ -931,7 +1140,6 @@ async function saveDelivery(orderId, button) {
     } finally {
         savingOrders.delete(numericOrderId);
 
-        // اگر دکمه هنوز در صفحه وجود دارد، وضعیت آن را برمی‌گردانیم.
         if (button.isConnected) {
             button.disabled = false;
             button.textContent = "ثبت تحویل این مرحله";
@@ -981,19 +1189,43 @@ function setupEvents() {
         });
     });
 
-    // ثبت تحویل
+    // باز و بسته کردن فرم ویرایش هر دارو
     $("ordersList").addEventListener("click", event => {
-        const button = event.target.closest("[data-save-delivery]");
+        const editButton = event.target.closest("[data-toggle-editor]");
 
-        if (!button) return;
+        if (editButton) {
+            const itemId = editButton.dataset.toggleEditor;
+            const card = editButton.closest("[data-order-id]");
 
-        saveDelivery(
-            Number(button.dataset.saveDelivery),
-            button
-        );
+            const editor = card?.querySelector(
+                `[data-editor="${itemId}"]`
+            );
+
+            if (!editor) return;
+
+            const willOpen = editor.classList.contains("hidden");
+
+            editor.classList.toggle("hidden", !willOpen);
+
+            editButton.textContent = willOpen ? "×" : "✎";
+            editButton.title = willOpen
+                ? "بستن ویرایش"
+                : "ویرایش مقدار تحویل";
+
+            return;
+        }
+
+        const saveButton = event.target.closest("[data-save-delivery]");
+
+        if (saveButton) {
+            saveDelivery(
+                Number(saveButton.dataset.saveDelivery),
+                saveButton
+            );
+        }
     });
 
-    // پیش‌نمایش مجموع عادی و اشانتیون هنگام ورود تعداد
+    // تغییر تعداد: تأیید قبلی باطل می‌شود.
     $("ordersList").addEventListener("input", event => {
         const input = event.target;
 
@@ -1004,6 +1236,28 @@ function setupEvents() {
         const card = input.closest("[data-order-id]");
         if (!card) return;
 
+        const checkbox = card.querySelector(
+            `[data-confirm="${itemId}"]`
+        );
+
+        if (checkbox) {
+            checkbox.checked = false;
+        }
+
+        updateMedicinePreview(card, itemId);
+    });
+
+    // ثبت تأیید کاربر برای مقدار واردشده
+    $("ordersList").addEventListener("change", event => {
+        const checkbox = event.target;
+
+        if (!checkbox.matches("[data-confirm]")) return;
+
+        const itemId = checkbox.dataset.confirm;
+        const card = checkbox.closest("[data-order-id]");
+
+        if (!card) return;
+
         const normalInput = card.querySelector(
             `[data-received="${itemId}"]`
         );
@@ -1012,37 +1266,20 @@ function setupEvents() {
             `[data-offer="${itemId}"]`
         );
 
-        const preview = card.querySelector(
-            `[data-preview="${itemId}"]`
-        );
+        const normal = Number(normalInput?.value || 0);
+        const offer = Number(offerInput?.value || 0);
 
-        if (!normalInput || !offerInput || !preview) return;
+        if (checkbox.checked && normal + offer <= 0) {
+            checkbox.checked = false;
 
-        const normal = Math.max(0, toNumber(normalInput.value));
-        const offer = Math.max(0, toNumber(offerInput.value));
-        const total = normal + offer;
+            alert(
+                "ابتدا مقدار واقعی دریافتی را وارد کن."
+            );
 
-        const order = orders.find(
-            item => Number(item.id) === Number(card.dataset.orderId)
-        );
+            return;
+        }
 
-        const medicine = order?.items.find(
-            item => Number(item.id) === Number(itemId)
-        );
-
-        const remaining = medicine?.remaining ?? 0;
-
-        preview.textContent =
-            "مجموع این مرحله: " + number(total) +
-            " عدد | حداکثر مجاز: " + number(remaining) + " عدد";
-
-        preview.style.background = total > remaining
-            ? "#fdeaea"
-            : "#f1f7f3";
-
-        preview.style.color = total > remaining
-            ? "#b33a3a"
-            : "#24744d";
+        updateMedicinePreview(card, itemId);
     });
 }
 
