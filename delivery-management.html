@@ -1,1 +1,290 @@
 
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مدیریت تحویل سفارش | Dr.pharmacy</title>
+
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #f4f7f6;
+            color: #263b35;
+            font-family: Tahoma, Arial, sans-serif;
+        }
+        .container { max-width: 1150px; margin: auto; }
+        h1 { font-size: 25px; margin-bottom: 8px; }
+        h2 { font-size: 19px; }
+        h3 { font-size: 16px; }
+        .muted { color: #788780; font-size: 13px; }
+        .status {
+            padding: 12px;
+            margin: 15px 0;
+            border-radius: 9px;
+            background: #eef5f1;
+            color: #24744d;
+            font-size: 13px;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 13px;
+            margin: 22px 0;
+        }
+        .stat-card, .panel, .order-card, .delivery-form {
+            background: white;
+            border: 1px solid #e4ebe7;
+            border-radius: 13px;
+            padding: 17px;
+            box-shadow: 0 3px 12px #173d2d08;
+        }
+        .stat-card {
+            cursor: pointer;
+            transition: .2s;
+            border-bottom: 4px solid #dce8e1;
+        }
+        .stat-card:hover { transform: translateY(-2px); }
+        .stat-card.active { border-color: #23845b; }
+        .stat-number {
+            display: block;
+            font-size: 28px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+        .stat-card small { color: #788780; }
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        input, select, textarea {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid #dce5df;
+            border-radius: 8px;
+            background: white;
+            font: inherit;
+            font-size: 13px;
+            min-width: 0;
+        }
+        textarea { resize: vertical; }
+        button {
+            border: 0;
+            border-radius: 8px;
+            padding: 11px 15px;
+            background: #23845b;
+            color: white;
+            font: inherit;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        button:hover { opacity: .9; }
+        button:disabled {
+            opacity: .45;
+            cursor: not-allowed;
+        }
+        .secondary { background: #64766d; }
+        .light-button { background: #edf4ef; color: #24744d; }
+        .danger { background: #b94c4c; }
+        .order-list { display: grid; gap: 13px; }
+        .order-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .order-heading h3 { margin: 0; }
+        .order-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin: 12px 0;
+            color: #718078;
+            font-size: 12px;
+        }
+        .tag {
+            display: inline-block;
+            border-radius: 20px;
+            padding: 5px 10px;
+            font-size: 11px;
+            background: #edf3ef;
+            color: #466454;
+        }
+        .tag.warning { background: #fff3d9; color: #986b12; }
+        .tag.success { background: #e1f5e9; color: #24744d; }
+        .order-details { margin-top: 15px; }
+        .medicine-row {
+            border: 1px solid #e7ece9;
+            border-radius: 10px;
+            padding: 13px;
+            margin: 10px 0;
+        }
+        .medicine-row h4 { margin: 0 0 10px; }
+        .medicine-info {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-size: 12px;
+            color: #697970;
+        }
+        .delivery-inputs {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 12px;
+        }
+        .field label {
+            display: block;
+            font-size: 12px;
+            margin-bottom: 6px;
+        }
+        .field { min-width: 0; }
+        .delivery-form { margin-top: 15px; }
+        .history-item {
+            border-right: 3px solid #23845b;
+            padding: 10px 13px;
+            margin: 10px 0;
+            background: #f7faf8;
+            border-radius: 7px;
+            font-size: 12px;
+        }
+        .inventory-panel {
+            opacity: .65;
+            background: #f0f2f1;
+            border: 1px dashed #9ba9a1;
+        }
+        .inventory-panel button { background: #929c96; }
+        .empty {
+            text-align: center;
+            color: #87938d;
+            padding: 25px 10px;
+            font-size: 13px;
+        }
+        .hidden { display: none !important; }
+        .section-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        @media(max-width: 750px) {
+            body { padding: 12px; }
+            .stats { grid-template-columns: repeat(2, 1fr); }
+            .delivery-inputs { grid-template-columns: 1fr 1fr; }
+        }
+        @media(max-width: 420px) {
+            .delivery-inputs { grid-template-columns: 1fr; }
+            .stat-number { font-size: 23px; }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <header>
+        <h1>📦 مدیریت تحویل سفارش</h1>
+        <p class="muted">
+            ثبت، پیگیری و مدیریت دریافت دارو از شرکت‌های پخش
+        </p>
+    </header>
+
+    <div id="connectionStatus" class="status">
+        در حال اتصال به سامانه...
+    </div>
+
+    <!-- کارت‌های آماری فعال -->
+    <section class="stats">
+
+        <button type="button" class="stat-card active"
+            data-filter="pending">
+            <small>در انتظار تحویل</small>
+            <span class="stat-number" id="pendingCount">۰</span>
+        </button>
+
+        <button type="button" class="stat-card"
+            data-filter="delivered">
+            <small>تحویل کامل</small>
+            <span class="stat-number" id="deliveredCount">۰</span>
+        </button>
+
+        <button type="button" class="stat-card"
+            data-filter="partial">
+            <small>تحویل ناقص</small>
+            <span class="stat-number" id="partialCount">۰</span>
+        </button>
+
+        <button type="button" class="stat-card"
+            data-filter="today">
+            <small>تحویل‌های امروز</small>
+            <span class="stat-number" id="todayCount">۰</span>
+        </button>
+
+    </section>
+
+    <!-- جستجو و فیلتر -->
+    <section class="panel">
+        <div class="section-title">
+            <h2>فاکتورهای سفارش</h2>
+            <button type="button" class="light-button"
+                id="refreshBtn">↻ بروزرسانی</button>
+        </div>
+
+        <div class="toolbar">
+            <input type="search" id="searchInput"
+                placeholder="جستجو نام دارو یا شرکت پخش...">
+
+            <select id="statusFilter">
+                <option value="all">همه فاکتورها</option>
+                <option value="pending">در انتظار تحویل</option>
+                <option value="partial">تحویل ناقص</option>
+                <option value="delivered">تحویل کامل</option>
+            </select>
+        </div>
+
+        <p id="resultCount" class="muted"></p>
+        <div id="ordersList" class="order-list">
+            <p class="empty">در حال دریافت فاکتورها...</p>
+        </div>
+    </section>
+
+    <!-- تاریخچه -->
+    <section class="panel" style="margin-top:18px">
+        <h2>🕘 تاریخچه تحویل‌ها</h2>
+        <div id="deliveryHistory">
+            <p class="empty">در حال دریافت تاریخچه...</p>
+        </div>
+    </section>
+
+    <!-- موجودی انبار: عمداً غیرفعال -->
+    <section class="panel inventory-panel" style="margin-top:18px">
+        <div class="section-title">
+            <h2>🏬 مدیریت موجودی انبار</h2>
+            <span class="tag warning">غیرفعال تا راه‌اندازی دیتابیس انبار</span>
+        </div>
+
+        <p class="muted">
+            پس از آماده‌شدن دیتابیس انبار، تعداد داروهای تحویل‌شده
+            می‌تواند به موجودی انبار اضافه شود.
+        </p>
+
+        <button type="button" disabled>
+            ثبت در موجودی انبار
+        </button>
+    </section>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://mohamadhassan02.github.io/dr.pharmacy/arianet-config.js?v=14"></script>
+<script src="https://mohamadhassan02.github.io/dr.pharmacy/delivery-management.js?v=1"></script>
+
+</body>
+</html>
