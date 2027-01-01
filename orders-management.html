@@ -11,7 +11,6 @@
 
     <style>
         * { box-sizing: border-box; }
-
         body { font-family: inherit; }
 
         .connection-status {
@@ -57,6 +56,11 @@
             cursor: pointer;
         }
 
+        button:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+        }
+
         .secondary-button {
             background: #eef1f5 !important;
             color: #192944 !important;
@@ -70,9 +74,7 @@
             align-items: start;
         }
 
-        .panel {
-            min-width: 0;
-        }
+        .panel { min-width: 0; }
 
         .section-description {
             color: #8290a5;
@@ -97,7 +99,6 @@
             border-radius: 11px;
             padding: 13px;
             margin-bottom: 10px;
-            cursor: grab;
         }
 
         .medicine-card h3 {
@@ -136,7 +137,8 @@
             background: #f0faf5;
         }
 
-        .cart-item {
+        .cart-item,
+        .saved-order-item {
             background: white;
             border: 1px solid #e5e9ef;
             border-radius: 10px;
@@ -144,23 +146,27 @@
             margin-bottom: 12px;
         }
 
-        .cart-item h3 {
+        .cart-item h3,
+        .saved-order-item h4 {
             margin: 0 0 12px;
             color: #192944;
             font-size: 14px;
         }
 
-        .cart-grid {
+        .cart-grid,
+        .saved-item-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 9px;
         }
 
-        .cart-grid .form-group {
+        .cart-grid .form-group,
+        .saved-item-grid .form-group {
             margin-bottom: 8px;
         }
 
-        .cart-grid label {
+        .cart-grid label,
+        .saved-item-grid label {
             font-size: 11px;
         }
 
@@ -174,9 +180,7 @@
             margin-top: 5px;
         }
 
-        .save-area {
-            margin-top: 14px;
-        }
+        .save-area { margin-top: 14px; }
 
         .save-area button {
             width: 100%;
@@ -193,6 +197,71 @@
             color: #8290a5;
             padding: 25px 10px;
             font-size: 13px;
+        }
+
+        .supplier-details {
+            margin: 12px 0 16px;
+            padding: 14px;
+            background: #f8fafc;
+            border: 1px solid #e5e9ef;
+            border-radius: 10px;
+        }
+
+        .supplier-details h3 {
+            margin: 0 0 12px;
+            font-size: 14px;
+            color: #192944;
+        }
+
+        .supplier-details button,
+        .item-save-button {
+            padding: 9px 14px;
+            border: 0;
+            border-radius: 8px;
+            background: #24744d;
+            color: white;
+            font-size: 12px;
+        }
+
+        .saved-order {
+            background: #fbfcfe;
+            border: 1px solid #e5e9ef;
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 14px;
+        }
+
+        .saved-order h3 {
+            margin: 0 0 10px;
+            color: #192944;
+            font-size: 15px;
+        }
+
+        .saved-order-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px 12px;
+            margin-bottom: 12px;
+        }
+
+        .saved-order-info p {
+            margin: 3px 0;
+            color: #65748b;
+            font-size: 12px;
+            line-height: 1.8;
+        }
+
+        .saved-items-title {
+            border-top: 1px solid #e5e9ef;
+            padding-top: 12px;
+            margin: 10px 0;
+            color: #192944;
+            font-size: 13px;
+        }
+
+        .item-save-button {
+            background: #192944;
+            margin-top: 5px;
         }
 
         .modal {
@@ -246,7 +315,9 @@
 
         @media (max-width: 420px) {
             .supplier-area { grid-template-columns: 1fr; }
-            .cart-grid { grid-template-columns: 1fr 1fr; }
+            .cart-grid,
+            .saved-item-grid { grid-template-columns: 1fr 1fr; }
+            .saved-order-info { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -291,6 +362,32 @@
             </button>
         </div>
 
+        <div id="supplierDetails" class="supplier-details" style="display:none">
+            <h3>اطلاعات شرکت پخش</h3>
+
+            <div class="form-group">
+                <label for="supplierNationalId">شناسه ملی شرکت</label>
+                <input type="text" id="supplierNationalId"
+                       placeholder="شناسه ملی شرکت">
+            </div>
+
+            <div class="form-group">
+                <label for="supplierVisitorName">نام ویزیتور</label>
+                <input type="text" id="supplierVisitorName"
+                       placeholder="نام و نام خانوادگی ویزیتور">
+            </div>
+
+            <div class="form-group">
+                <label for="supplierVisitorPhone">شماره موبایل ویزیتور</label>
+                <input type="tel" id="supplierVisitorPhone"
+                       placeholder="شماره موبایل ویزیتور">
+            </div>
+
+            <button type="button" id="saveSupplierDetailsBtn">
+                ذخیره اطلاعات شرکت
+            </button>
+        </div>
+
         <div class="form-group">
             <label for="orderNotes">توضیحات سفارش (اختیاری)</label>
             <textarea id="orderNotes" rows="2"
@@ -319,7 +416,7 @@
         <section class="panel">
             <h2>🛒 سبد سفارش</h2>
             <p class="section-description">
-                تعداد، آفر و تاریخ انقضای هر دارو را وارد کن.
+                نام دارو، دوز، تعداد، آفر و تاریخ انقضا را بررسی کن.
             </p>
 
             <div id="orderCart" class="cart">
@@ -338,8 +435,9 @@
     <section class="panel" style="margin-top:20px">
         <h2>📦 سفارش‌های ثبت‌شده</h2>
         <p class="section-description">
-            سفارش‌های قبلی این صفحه را مشاهده کن.
+            نام دارو، دوز و تعداد درخواستی هر سفارش را مشاهده و در همین صفحه ویرایش کن.
         </p>
+
         <div id="savedOrders">
             <p class="empty">در حال دریافت سفارش‌ها...</p>
         </div>
@@ -347,7 +445,6 @@
 
 </main>
 
-<!-- پنجره افزودن شرکت پخش -->
 <div class="modal" id="supplierModal">
     <div class="modal-content">
         <h2>افزودن شرکت پخش</h2>
@@ -373,7 +470,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://mohamadhassan02.github.io/dr.pharmacy/arianet-config.js?v=14"></script>
-<script src="https://mohamadhassan02.github.io/dr.pharmacy/orders-management.js?v=2"></script>
+<script src="https://mohamadhassan02.github.io/dr.pharmacy/orders-management.js?v=3"></script>
 
 </body>
 </html>
