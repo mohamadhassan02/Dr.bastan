@@ -120,7 +120,7 @@
         button:hover { opacity: .9; }
 
         button:disabled {
-            opacity: .45;
+            opacity: .55;
             cursor: not-allowed;
         }
 
@@ -301,13 +301,35 @@
             background: #dff4e7;
         }
 
-        .edit-medicine-btn {
+        .medicine-actions {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .edit-medicine-btn,
+        .confirm-medicine-btn {
             min-width: 42px;
             padding: 8px 11px;
+            font-size: 15px;
+            line-height: 1.4;
+        }
+
+        .edit-medicine-btn {
             background: #edf4ef;
             color: #24744d;
-            font-size: 17px;
-            line-height: 1;
+        }
+
+        .confirm-medicine-btn {
+            background: #23845b;
+            color: white;
+        }
+
+        .confirm-medicine-btn.confirmed {
+            background: #dff4e7;
+            color: #24744d;
+            border: 1px solid #a8d8b9;
         }
 
         .medicine-editor {
@@ -467,7 +489,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://mohamadhassan02.github.io/dr.pharmacy/arianet-config.js?v=14"></script>
-<script src="https://mohamadhassan02.github.io/dr.pharmacy/delivery-management.js?v=4"></script>
+<script src="https://mohamadhassan02.github.io/dr.pharmacy/delivery-management.js?v=5"></script>
 
 </body>
 </html>
