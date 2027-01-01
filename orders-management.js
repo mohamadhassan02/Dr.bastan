@@ -2,7 +2,6 @@
     "use strict";
 
     const CONFIG = window.ARIANET_CONFIG;
-
     const $ = id => document.getElementById(id);
 
     let db = null;
@@ -37,8 +36,22 @@
 
     function formatDate(value) {
         if (!value) return "—";
-
         return new Date(value).toLocaleDateString("fa-IR");
+    }
+
+    function getMedicineName(item) {
+        return [
+            item.name,
+            item.dosage_form,
+            item.strength
+        ].filter(Boolean).join(" - ");
+    }
+
+    function getDosage(item) {
+        return [
+            item.dosage_form,
+            item.strength
+        ].filter(Boolean).join(" ");
     }
 
     async function findPharmacy() {
@@ -70,11 +83,20 @@
         throw new Error("داروخانه‌ای برای حساب کاربری پیدا نشد.");
     }
 
-    // دریافت شرکت‌های پخش
+    // دریافت شرکت‌ها و اطلاعات ذخیره‌شده آن‌ها
     async function loadSuppliers() {
+        const selectedBefore = $("supplierSelect").value;
+
         const result = await db
             .from("pharmacy_suppliers")
-            .select("id, name, is_active")
+            .select(`
+                id,
+                name,
+                is_active,
+                national_id,
+                visitor_name,
+                visitor_phone
+            `)
             .eq("pharmacy_id", pharmacyId)
             .eq("is_active", true)
             .order("name");
@@ -90,6 +112,90 @@
                     ${escapeHTML(item.name)}
                 </option>
             `).join("");
+
+        if (selectedBefore &&
+            suppliers.some(item => String(item.id) === selectedBefore)) {
+            $("supplierSelect").value = selectedBefore;
+        }
+
+        showSupplierDetails();
+    }
+
+    function showSupplierDetails() {
+        const supplierId = $("supplierSelect").value;
+
+        const supplier = suppliers.find(
+            item => String(item.id) === String(supplierId)
+        );
+
+        if (!supplier) {
+            $("supplierDetails").style.display = "none";
+            $("supplierNationalId").value = "";
+            $("supplierVisitorName").value = "";
+            $("supplierVisitorPhone").value = "";
+            return;
+        }
+
+        $("supplierDetails").style.display = "block";
+        $("supplierNationalId").value = supplier.national_id || "";
+        $("supplierVisitorName").value = supplier.visitor_name || "";
+        $("supplierVisitorPhone").value = supplier.visitor_phone || "";
+    }
+
+    // ذخیره اطلاعات شرکت انتخاب‌شده
+    async function persistSupplierDetails(showAlert = true) {
+        const supplierId = $("supplierSelect").value;
+
+        if (!supplierId) {
+            throw new Error("ابتدا شرکت پخش را انتخاب کن.");
+        }
+
+        const supplier = suppliers.find(
+            item => String(item.id) === String(supplierId)
+        );
+
+        if (!supplier) {
+            throw new Error("شرکت پخش انتخاب‌شده پیدا نشد.");
+        }
+
+        const details = {
+            national_id: $("supplierNationalId").value.trim() || null,
+            visitor_name: $("supplierVisitorName").value.trim() || null,
+            visitor_phone: $("supplierVisitorPhone").value.trim() || null
+        };
+
+        const result = await db
+            .from("pharmacy_suppliers")
+            .update(details)
+            .eq("id", supplier.id)
+            .eq("pharmacy_id", pharmacyId)
+            .select()
+            .single();
+
+        if (result.error) throw result.error;
+
+        Object.assign(supplier, result.data);
+
+        if (showAlert) {
+            message("اطلاعات شرکت پخش ذخیره شد.");
+            alert("اطلاعات شرکت پخش با موفقیت ذخیره شد.");
+        }
+
+        return supplier;
+    }
+
+    async function saveSupplierDetails() {
+        const button = $("saveSupplierDetailsBtn");
+        button.disabled = true;
+
+        try {
+            await persistSupplierDetails(true);
+        } catch (error) {
+            console.error(error);
+            alert("خطا در ذخیره اطلاعات شرکت: " + error.message);
+        } finally {
+            button.disabled = false;
+        }
     }
 
     // افزودن شرکت جدید
@@ -130,6 +236,8 @@
             await loadSuppliers();
 
             $("supplierSelect").value = String(result.data.id);
+            showSupplierDetails();
+
             $("newSupplierName").value = "";
             $("supplierModal").classList.remove("show");
 
@@ -155,18 +263,7 @@
         if (result.error) throw result.error;
 
         shortages = result.data || [];
-
         renderShortages();
-    }
-
-    function getMedicineName(item) {
-        const parts = [
-            item.name,
-            item.dosage_form,
-            item.strength
-        ].filter(Boolean);
-
-        return parts.join(" - ");
     }
 
     function renderShortages() {
@@ -174,10 +271,9 @@
             .trim()
             .toLowerCase();
 
-        const filtered = shortages.filter(item => {
-            const name = getMedicineName(item).toLowerCase();
-            return name.includes(search);
-        });
+        const filtered = shortages.filter(item =>
+            getMedicineName(item).toLowerCase().includes(search)
+        );
 
         if (!filtered.length) {
             $("shortageList").innerHTML =
@@ -202,9 +298,7 @@
                         ${escapeHTML(item.unit || "")}
                     </p>
 
-                    <p>
-                        موجودی فعلی: ${numberFa(item.current_stock)}
-                    </p>
+                    <p>موجودی فعلی: ${numberFa(item.current_stock)}</p>
 
                     ${item.notes ? `
                         <p>توضیحات: ${escapeHTML(item.notes)}</p>
@@ -239,7 +333,8 @@
 
         cart.push({
             shortage_id: item.id,
-            medicine_name: getMedicineName(item),
+            medicine_name: item.name || "",
+            dosage: getDosage(item),
             quantity: 1,
             offer_quantity: 0,
             expiry_date: ""
@@ -269,12 +364,27 @@
             <article class="cart-item"
                 data-cart-id="${Number(item.shortage_id)}">
 
-                <h3>${escapeHTML(item.medicine_name)}</h3>
+                <h3>مشخصات دارو</h3>
 
                 <div class="cart-grid">
 
                     <div class="form-group">
-                        <label>تعداد سفارش</label>
+                        <label>نام دارو</label>
+                        <input type="text"
+                            value="${escapeHTML(item.medicine_name)}"
+                            data-field="medicine_name">
+                    </div>
+
+                    <div class="form-group">
+                        <label>دوز / قدرت دارو</label>
+                        <input type="text"
+                            value="${escapeHTML(item.dosage)}"
+                            placeholder="مثلاً ۵۰۰ میلی‌گرم"
+                            data-field="dosage">
+                    </div>
+
+                    <div class="form-group">
+                        <label>تعداد درخواستی</label>
                         <input type="number"
                             min="1"
                             step="1"
@@ -309,7 +419,7 @@
         `).join("");
     }
 
-    // تغییر تعداد، آفر یا تاریخ انقضا
+    // تغییر اطلاعات دارو در سبد
     $("orderCart").addEventListener("input", event => {
         const field = event.target.dataset.field;
         if (!field) return;
@@ -325,28 +435,27 @@
 
         if (!item) return;
 
-        if (field === "quantity" || field === "offer_quantity") {
-            item[field] = event.target.value;
-        } else {
-            item[field] = event.target.value;
-        }
+        item[field] = event.target.value;
     });
 
-    // ثبت سفارش چندقلمی
+    // ثبت سفارش
     async function saveOrder() {
         if (!cart.length) {
             alert("ابتدا حداقل یک دارو به سبد سفارش اضافه کن.");
             return;
         }
 
-        const supplierId = $("supplierSelect").value;
-
-        if (!supplierId) {
+        if (!$("supplierSelect").value) {
             alert("ابتدا شرکت پخش را انتخاب کن.");
             return;
         }
 
         for (const item of cart) {
+            if (!item.medicine_name.trim()) {
+                alert("نام دارو را وارد کن.");
+                return;
+            }
+
             const quantity = Number(item.quantity);
             const offer = Number(item.offer_quantity);
 
@@ -361,29 +470,27 @@
             }
         }
 
-        const supplier = suppliers.find(
-            item => Number(item.id) === Number(supplierId)
-        );
-
-        if (!supplier) {
-            alert("شرکت پخش انتخاب‌شده معتبر نیست.");
-            return;
-        }
-
         const button = $("saveOrderBtn");
         button.disabled = true;
         button.textContent = "در حال ثبت سفارش...";
 
         let orderId = null;
+        let itemsInserted = false;
 
         try {
-            // ثبت اطلاعات اصلی سفارش
+            // آخرین اطلاعات شرکت قبل از ثبت سفارش ذخیره می‌شود
+            const supplier = await persistSupplierDetails(false);
+
+            // ثبت سفارش همراه با تصویر اطلاعات شرکت در همان زمان
             const orderResult = await db
                 .from("pharmacy_purchase_orders")
                 .insert({
                     pharmacy_id: pharmacyId,
                     supplier_id: supplier.id,
                     supplier_name: supplier.name,
+                    supplier_national_id: supplier.national_id,
+                    visitor_name: supplier.visitor_name,
+                    visitor_phone: supplier.visitor_phone,
                     status: "ordered",
                     notes: $("orderNotes").value.trim() || null,
                     created_by: currentUser.id
@@ -395,12 +502,12 @@
 
             orderId = orderResult.data.id;
 
-            // ثبت داروهای سفارش
             const itemsPayload = cart.map(item => ({
                 purchase_order_id: orderId,
                 pharmacy_id: pharmacyId,
                 shortage_id: item.shortage_id,
-                medicine_name: item.medicine_name,
+                medicine_name: item.medicine_name.trim(),
+                dosage: item.dosage.trim() || null,
                 quantity: Number(item.quantity),
                 offer_quantity: Number(item.offer_quantity),
                 expiry_date: item.expiry_date || null
@@ -412,7 +519,9 @@
 
             if (itemsResult.error) throw itemsResult.error;
 
-            // خارج کردن داروهای سفارش‌داده‌شده از فهرست کسری فعال
+            itemsInserted = true;
+
+            // خارج کردن داروها از فهرست کسری فعال
             const shortageIds = cart.map(item => item.shortage_id);
 
             const updateResult = await db
@@ -425,18 +534,10 @@
                 .eq("pharmacy_id", pharmacyId)
                 .in("id", shortageIds);
 
-            if (updateResult.error) {
-                throw new Error(
-                    "سفارش ثبت شد، اما خروج داروها از فهرست کسری انجام نشد: " +
-                    updateResult.error.message
-                );
-            }
-
             cart = [];
-
             $("orderNotes").value = "";
-            $("supplierSelect").value = "";
 
+            // شرکت پخش انتخاب‌شده پاک نمی‌شود
             renderCart();
 
             await Promise.all([
@@ -444,15 +545,22 @@
                 loadSavedOrders()
             ]);
 
-            message("سفارش با موفقیت ثبت شد و داروها از فهرست کسری خارج شدند.");
-
-            alert("سفارش با موفقیت ثبت شد.");
+            if (updateResult.error) {
+                message("سفارش ثبت شد، اما به‌روزرسانی فهرست کسری‌ها با خطا مواجه شد.", true);
+                alert(
+                    "سفارش ثبت شد، اما وضعیت کسری‌ها تغییر نکرد: " +
+                    updateResult.error.message
+                );
+            } else {
+                message("سفارش با موفقیت ثبت شد.");
+                alert("سفارش با موفقیت ثبت شد.");
+            }
 
         } catch (error) {
             console.error(error);
 
-            // اگر ثبت اقلام شکست خورد، سفارش خالی حذف شود.
-            if (orderId) {
+            // فقط سفارش ناقصِ بدون اقلام را پاک می‌کنیم
+            if (orderId && !itemsInserted) {
                 const cleanup = await db
                     .from("pharmacy_purchase_orders")
                     .delete()
@@ -472,7 +580,7 @@
         }
     }
 
-    // نمایش سفارش‌های قبلی
+    // نمایش سفارش‌های قبلی و اقلام هر سفارش
     async function loadSavedOrders() {
         const result = await db
             .from("pharmacy_purchase_orders")
@@ -498,36 +606,91 @@
                 .from("pharmacy_order_items")
                 .select("*")
                 .eq("purchase_order_id", order.id)
-                .eq("pharmacy_id", pharmacyId);
+                .eq("pharmacy_id", pharmacyId)
+                .order("id");
 
             if (itemsResult.error) throw itemsResult.error;
 
             const items = itemsResult.data || [];
 
             html.push(`
-                <article class="medicine-card">
+                <article class="saved-order"
+                    data-order-id="${Number(order.id)}">
+
                     <h3>شرکت پخش: ${escapeHTML(order.supplier_name)}</h3>
 
-                    <p>شماره سفارش: ${numberFa(order.id)}</p>
-                    <p>تاریخ سفارش: ${formatDate(order.created_at)}</p>
-                    <p>تعداد اقلام: ${numberFa(items.length)}</p>
+                    <div class="saved-order-info">
+                        <p>شماره سفارش: ${numberFa(order.id)}</p>
+                        <p>تاریخ سفارش: ${formatDate(order.created_at)}</p>
+                        <p>تعداد اقلام: ${numberFa(items.length)}</p>
+                        <p>شناسه ملی شرکت: ${escapeHTML(order.supplier_national_id || "—")}</p>
+                        <p>نام ویزیتور: ${escapeHTML(order.visitor_name || "—")}</p>
+                        <p>موبایل ویزیتور: ${escapeHTML(order.visitor_phone || "—")}</p>
+                    </div>
 
-                    <details>
-                        <summary style="cursor:pointer;font-size:13px">
-                            مشاهده داروهای سفارش
-                        </summary>
+                    ${order.notes ? `
+                        <p>توضیحات سفارش: ${escapeHTML(order.notes)}</p>
+                    ` : ""}
 
-                        <div style="margin-top:10px">
-                            ${items.map(item => `
-                                <p>
-                                    <strong>${escapeHTML(item.medicine_name)}</strong><br>
-                                    تعداد: ${numberFa(item.quantity)}
-                                    | آفر: ${numberFa(item.offer_quantity)}
-                                    | انقضا: ${formatDate(item.expiry_date)}
-                                </p>
-                            `).join("")}
+                    <h4 class="saved-items-title">داروهای این سفارش</h4>
+
+                    ${items.length ? items.map(item => `
+                        <div class="saved-order-item"
+                            data-order-item-id="${Number(item.id)}">
+
+                            <div class="saved-item-grid">
+
+                                <div class="form-group">
+                                    <label>نام دارو</label>
+                                    <input type="text"
+                                        data-edit-field="medicine_name"
+                                        value="${escapeHTML(item.medicine_name)}">
+                                </div>
+
+                                <div class="form-group">
+                                    <label>دوز / قدرت دارو</label>
+                                    <input type="text"
+                                        data-edit-field="dosage"
+                                        placeholder="مثلاً ۵۰۰ میلی‌گرم"
+                                        value="${escapeHTML(item.dosage || "")}">
+                                </div>
+
+                                <div class="form-group">
+                                    <label>تعداد درخواستی</label>
+                                    <input type="number"
+                                        min="1"
+                                        step="1"
+                                        data-edit-field="quantity"
+                                        value="${Number(item.quantity)}">
+                                </div>
+
+                                <div class="form-group">
+                                    <label>تعداد آفر</label>
+                                    <input type="number"
+                                        min="0"
+                                        step="1"
+                                        data-edit-field="offer_quantity"
+                                        value="${Number(item.offer_quantity)}">
+                                </div>
+
+                                <div class="form-group" style="grid-column:1/-1">
+                                    <label>تاریخ انقضا</label>
+                                    <input type="date"
+                                        data-edit-field="expiry_date"
+                                        value="${escapeHTML(item.expiry_date || "")}">
+                                </div>
+
+                            </div>
+
+                            <button type="button"
+                                class="item-save-button"
+                                data-save-order-item="${Number(item.id)}">
+                                ذخیره تغییرات این دارو
+                            </button>
                         </div>
-                    </details>
+                    `).join("") : `
+                        <p class="empty">اقلامی برای این سفارش ثبت نشده است.</p>
+                    `}
                 </article>
             `);
         }
@@ -535,7 +698,81 @@
         $("savedOrders").innerHTML = html.join("");
     }
 
-    // اتصال قابلیت کشیدن دارو به سبد
+    // ذخیره ویرایش یک قلم از سفارش قبلی
+    async function saveOrderItem(itemId, button) {
+        const itemCard = button.closest("[data-order-item-id]");
+        if (!itemCard) return;
+
+        const medicineName = itemCard
+            .querySelector('[data-edit-field="medicine_name"]').value.trim();
+
+        const dosage = itemCard
+            .querySelector('[data-edit-field="dosage"]').value.trim();
+
+        const quantity = Number(itemCard
+            .querySelector('[data-edit-field="quantity"]').value);
+
+        const offer = Number(itemCard
+            .querySelector('[data-edit-field="offer_quantity"]').value);
+
+        const expiryDate = itemCard
+            .querySelector('[data-edit-field="expiry_date"]').value;
+
+        if (!medicineName) {
+            alert("نام دارو نمی‌تواند خالی باشد.");
+            return;
+        }
+
+        if (!Number.isInteger(quantity) || quantity < 1) {
+            alert("تعداد درخواستی باید حداقل ۱ باشد.");
+            return;
+        }
+
+        if (!Number.isInteger(offer) || offer < 0) {
+            alert("تعداد آفر معتبر نیست.");
+            return;
+        }
+
+        button.disabled = true;
+        button.textContent = "در حال ذخیره...";
+
+        try {
+            const result = await db
+                .from("pharmacy_order_items")
+                .update({
+                    medicine_name: medicineName,
+                    dosage: dosage || null,
+                    quantity,
+                    offer_quantity: offer,
+                    expiry_date: expiryDate || null
+                })
+                .eq("id", itemId)
+                .eq("pharmacy_id", pharmacyId);
+
+            if (result.error) throw result.error;
+
+            button.textContent = "ذخیره شد";
+            message("تغییرات قلم سفارش ذخیره شد.");
+
+        } catch (error) {
+            console.error(error);
+            alert("خطا در ذخیره تغییرات: " + error.message);
+            button.textContent = "ذخیره تغییرات این دارو";
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    // اتصال دکمه‌های ذخیره اقلام سفارش
+    $("savedOrders").addEventListener("click", event => {
+        const button = event.target.closest("[data-save-order-item]");
+        if (!button) return;
+
+        const itemId = Number(button.dataset.saveOrderItem);
+        saveOrderItem(itemId, button);
+    });
+
+    // قابلیت کشیدن دارو به سبد سفارش
     $("shortageList").addEventListener("dragstart", event => {
         const card = event.target.closest("[data-shortage-id]");
         if (!card) return;
@@ -562,7 +799,6 @@
         $("orderCart").classList.remove("drag-over");
 
         const id = event.dataTransfer.getData("text/plain");
-
         if (id) addShortageToCart(Number(id));
     });
 
@@ -608,6 +844,13 @@
     }
 
     $("shortageSearch").addEventListener("input", renderShortages);
+
+    $("supplierSelect").addEventListener("change", showSupplierDetails);
+
+    $("saveSupplierDetailsBtn").addEventListener(
+        "click",
+        saveSupplierDetails
+    );
 
     $("addSupplierBtn").addEventListener("click", () => {
         $("supplierModal").classList.add("show");
