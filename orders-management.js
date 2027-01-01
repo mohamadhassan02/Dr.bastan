@@ -48,11 +48,8 @@
 
     function formatDate(value) {
         if (!value) return "—";
-
         const date = new Date(value);
-
         if (Number.isNaN(date.getTime())) return "—";
-
         return date.toLocaleDateString("fa-IR");
     }
 
@@ -91,7 +88,7 @@
 
         if (memberResult.error) throw memberResult.error;
 
-        if (memberResult.data && memberResult.data.length) {
+        if (memberResult.data?.length) {
             return memberResult.data[0].pharmacy_id;
         }
 
@@ -104,7 +101,7 @@
 
         if (employeeResult.error) throw employeeResult.error;
 
-        if (employeeResult.data && employeeResult.data.length) {
+        if (employeeResult.data?.length) {
             return employeeResult.data[0].pharmacy_id;
         }
 
@@ -413,7 +410,6 @@
         $("manualExpiryDate").value = "";
 
         renderCart();
-
         showMessage("دارو به فاکتور اضافه شد.");
     }
 
@@ -596,7 +592,6 @@
                 throw itemsResult.error;
             }
 
-            // فقط کسری‌هایی که از لیست کسری آمده‌اند تغییر وضعیت می‌دهند.
             const shortageIds = cart
                 .filter(item => item.shortage_id)
                 .map(item => item.shortage_id);
@@ -1056,9 +1051,7 @@
                 row => Number(row.id) === Number(itemId)
             );
 
-            if (item) {
-                return { item, order };
-            }
+            if (item) return { item, order };
         }
 
         return null;
@@ -1068,7 +1061,7 @@
     async function restoreShortage(item, order) {
         const now = new Date().toISOString();
 
-        // اگر دارو قبلاً از لیست کسری آمده، همان رکورد را فعال می‌کنیم.
+        // داروی قبلیِ کسری: همان رکورد را برمی‌گردانیم.
         if (item.shortage_id) {
             const updateResult = await db
                 .from("pharmacy_shortages")
@@ -1083,7 +1076,7 @@
 
             if (updateResult.error) throw updateResult.error;
 
-            if (!updateResult.data || !updateResult.data.length) {
+            if (!updateResult.data?.length) {
                 throw new Error(
                     "رکورد کسری قبلی پیدا نشد یا اجازه بازگرداندن آن وجود ندارد."
                 );
@@ -1095,7 +1088,10 @@
             };
         }
 
-        // اصلاح اول: بازگرداندن داروی دستی با نام و دوز خودش
+        // داروی دستی: یک رکورد کسری جدید ایجاد می‌کنیم.
+        // dosage_form اجباری است و هرگز null ارسال نمی‌شود.
+        const dosageForm = String(item.dosage || "").trim() || "سایر";
+
         const insertResult = await db
             .from("pharmacy_shortages")
             .insert({
@@ -1105,12 +1101,14 @@
                     currentUser.user_metadata?.full_name ||
                     currentUser.email ||
                     "کاربر",
-                name: item.medicine_name,
-                dosage_form: item.dosage || "سایر",
+                name: String(item.medicine_name || "").trim(),
+                dosage_form: dosageForm,
                 strength: null,
                 quantity: Number(item.quantity) || 1,
                 notes: `بازگشت از سفارش شماره ${order.id}`,
-                status: "waiting"
+                status: "waiting",
+                ordered_at: null,
+                updated_at: now
             })
             .select("id")
             .single();
@@ -1154,8 +1152,9 @@
         }
     }
 
-    // اصلاح دوم: حذف خودکار فاکتور بدون قلم
+    // بررسی و حذف فاکتور خالی
     async function deleteEmptyOrder(orderId) {
+        // ابتدا بررسی می‌کنیم آیا حتی یک قلم در فاکتور باقی مانده است.
         const itemsResult = await db
             .from("pharmacy_order_items")
             .select("id")
@@ -1163,24 +1162,36 @@
             .eq("pharmacy_id", pharmacyId)
             .limit(1);
 
-        if (itemsResult.error) throw itemsResult.error;
+        if (itemsResult.error) {
+            throw new Error(
+                "بررسی اقلام باقی‌مانده فاکتور ناموفق بود: " +
+                itemsResult.error.message
+            );
+        }
 
-        // اگر هنوز قلمی در فاکتور وجود دارد، فاکتور حذف نمی‌شود.
-        if (itemsResult.data && itemsResult.data.length > 0) {
+        if (itemsResult.data?.length > 0) {
             return false;
         }
 
-        const deleteOrderResult = await db
+        // اگر فاکتور خالی است، خود فاکتور حذف می‌شود.
+        const deleteResult = await db
             .from("pharmacy_purchase_orders")
             .delete()
             .eq("id", orderId)
             .eq("pharmacy_id", pharmacyId)
             .select("id");
 
-        if (deleteOrderResult.error) throw deleteOrderResult.error;
+        if (deleteResult.error) {
+            throw new Error(
+                "قلم حذف شد، اما حذف فاکتور خالی ناموفق بود: " +
+                deleteResult.error.message
+            );
+        }
 
-        if (!deleteOrderResult.data || !deleteOrderResult.data.length) {
-            throw new Error("فاکتور خالی حذف نشد یا اجازه حذف آن وجود ندارد.");
+        if (!deleteResult.data?.length) {
+            throw new Error(
+                "قلم حذف شد، اما فاکتور حذف نشد. احتمالاً مجوز DELETE یا SELECT برای فاکتور کافی نیست."
+            );
         }
 
         expandedOrderIds.delete(String(orderId));
@@ -1204,16 +1215,16 @@
         if (!confirmed) return;
 
         button.disabled = true;
-        button.textContent = "در حال بازگرداندن...";
+        button.textContent = "در حال حذف...";
 
         let restored = null;
         let itemDeleted = false;
 
         try {
-            // ابتدا دارو را به لیست کسری برمی‌گردانیم.
+            // مرحله اول: بازگرداندن دارو به لیست کسری
             restored = await restoreShortage(found.item, found.order);
 
-            // سپس قلم را از فاکتور حذف می‌کنیم.
+            // مرحله دوم: حذف قلم از فاکتور
             const deleteResult = await db
                 .from("pharmacy_order_items")
                 .delete()
@@ -1223,7 +1234,7 @@
 
             if (deleteResult.error) throw deleteResult.error;
 
-            if (!deleteResult.data || !deleteResult.data.length) {
+            if (!deleteResult.data?.length) {
                 throw new Error(
                     "قلم سفارش حذف نشد یا اجازه حذف آن را نداری."
                 );
@@ -1236,21 +1247,31 @@
                 item => Number(item.id) !== Number(itemId)
             );
 
-            // اگر فاکتور خالی شده، خود فاکتور را هم حذف می‌کنیم.
+            // مرحله سوم: اگر فاکتور خالی شد، خود فاکتور را حذف می‌کنیم.
             let emptyOrderDeleted = false;
+            let emptyOrderError = null;
 
             try {
                 emptyOrderDeleted = await deleteEmptyOrder(found.order.id);
-            } catch (orderDeleteError) {
-                console.error("خطا در حذف فاکتور خالی:", orderDeleteError);
+            } catch (error) {
+                emptyOrderError = error;
+                console.error("خطا در حذف فاکتور خالی:", error);
             }
 
+            // تازه‌سازی اطلاعات صفحه
             await loadShortages();
             await loadSavedOrders();
 
             if (emptyOrderDeleted) {
                 showMessage("دارو به کسری برگشت و فاکتور خالی حذف شد.");
                 alert("دارو به لیست کسری برگشت و فاکتور خالی هم حذف شد.");
+            } else if (emptyOrderError) {
+                showMessage("دارو حذف شد؛ اما حذف فاکتور خالی ناموفق بود.", true);
+                alert(
+                    "دارو به لیست کسری برگشت و از فاکتور حذف شد؛ " +
+                    "اما خود فاکتور خالی حذف نشد.\n\nعلت: " +
+                    emptyOrderError.message
+                );
             } else {
                 showMessage("دارو حذف و به لیست کسری‌ها بازگردانده شد.");
                 alert("دارو با موفقیت به لیست کسری داروها برگشت.");
@@ -1259,7 +1280,7 @@
         } catch (error) {
             console.error(error);
 
-            // فقط وقتی حذف قلم انجام نشده باشد، کسری را به حالت قبلی برمی‌گردانیم.
+            // اگر قلم حذف نشده، تغییر کسری را به حالت قبل برمی‌گردانیم.
             if (!itemDeleted) {
                 await rollbackRestoredShortage(restored);
             }
@@ -1273,7 +1294,6 @@
 
     // رویدادهای سفارش‌های ثبت‌شده
     $("savedOrders").addEventListener("click", event => {
-
         const invoiceButton = event.target.closest("[data-toggle-invoice]");
 
         if (invoiceButton) {
@@ -1296,7 +1316,6 @@
         if (editButton) {
             const card = editButton.closest("[data-order-item-id]");
             const form = card.querySelector(".item-edit-form");
-
             toggleItemEdit(card, form.hidden);
             return;
         }
@@ -1323,7 +1342,6 @@
     $("shortageList").addEventListener("click", event => {
         const button = event.target.closest("[data-add-shortage]");
         if (!button) return;
-
         addShortageToCart(Number(button.dataset.addShortage));
     });
 
@@ -1331,7 +1349,6 @@
     $("orderCart").addEventListener("click", event => {
         const button = event.target.closest("[data-remove-cart]");
         if (!button) return;
-
         removeCartItem(button.dataset.removeCart);
     });
 
