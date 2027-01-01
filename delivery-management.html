@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -237,6 +238,113 @@
             color: #24744d;
         }
 
+        /* نمایش وضعیت و ویرایش هر قلم */
+        .medicine-check-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 13px;
+            padding: 10px;
+            background: #f7faf8;
+            border-radius: 8px;
+        }
+
+        .medicine-check-info {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+        }
+
+        .medicine-check-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: bold;
+            color: #986b12;
+        }
+
+        .medicine-check-status.complete {
+            color: #23845b;
+        }
+
+        .medicine-check-status .status-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 23px;
+            height: 23px;
+            border-radius: 50%;
+            background: #fff0cf;
+            font-size: 15px;
+        }
+
+        .medicine-check-status.complete .status-icon {
+            background: #dff4e7;
+        }
+
+        .edit-medicine-btn {
+            min-width: 42px;
+            padding: 8px 11px;
+            background: #edf4ef;
+            color: #24744d;
+            font-size: 17px;
+            line-height: 1;
+        }
+
+        .medicine-editor {
+            margin-top: 12px;
+            padding: 12px;
+            border: 1px dashed #cbdcd1;
+            border-radius: 9px;
+            background: #fbfdfb;
+        }
+
+        .medicine-editor-title {
+            margin: 0 0 10px;
+            font-size: 12px;
+            color: #52665b;
+        }
+
+        .confirm-delivery {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 12px;
+            padding: 10px;
+            border-radius: 8px;
+            background: #f0f5f1;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .confirm-delivery input {
+            width: 18px;
+            height: 18px;
+            min-width: 18px;
+            margin: 0;
+            accent-color: #23845b;
+            cursor: pointer;
+        }
+
+        .confirm-delivery.confirmed {
+            background: #e1f5e9;
+            color: #24744d;
+        }
+
+        .delivery-total.invalid {
+            background: #fdeaea;
+            color: #b33a3a;
+        }
+
+        .delivery-total.valid {
+            background: #e1f5e9;
+            color: #24744d;
+        }
+
         @media(max-width: 750px) {
             body { padding: 12px; }
             .stats { grid-template-columns: repeat(2, 1fr); }
@@ -345,7 +453,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://mohamadhassan02.github.io/dr.pharmacy/arianet-config.js?v=14"></script>
-<script src="https://mohamadhassan02.github.io/dr.pharmacy/delivery-management.js?v=2"></script>
+<script src="https://mohamadhassan02.github.io/dr.pharmacy/delivery-management.js?v=3"></script>
 
 </body>
 </html>
