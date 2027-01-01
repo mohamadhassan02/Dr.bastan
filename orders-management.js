@@ -1,9 +1,7 @@
-
 (() => {
     "use strict";
 
     const $ = id => document.getElementById(id);
-
     const CONFIG = window.ARIANET_CONFIG;
 
     let db;
@@ -14,6 +12,9 @@
     let shortages = [];
     let cart = [];
     let savedOrdersData = [];
+
+    // نگهداری وضعیت باز یا بسته بودن هر فاکتور
+    const expandedOrderIds = new Set();
 
     function showMessage(text, error = false) {
         const element = $("connectionStatus");
@@ -47,8 +48,11 @@
 
     function formatDate(value) {
         if (!value) return "—";
+
         const date = new Date(value);
+
         if (Number.isNaN(date.getTime())) return "—";
+
         return date.toLocaleDateString("fa-IR");
     }
 
@@ -242,7 +246,6 @@
 
             await loadSuppliers();
 
-            // شرکت جدید انتخاب‌شده باقی می‌ماند
             $("supplierSelect").value = String(result.data.id);
             showSupplierDetails();
 
@@ -472,10 +475,8 @@
         button.textContent = "در حال ثبت سفارش...";
 
         try {
-            // ابتدا اطلاعات شرکت به‌روز می‌شود
             const supplier = await persistSupplierDetails(false);
 
-            // ثبت سفارش و ذخیره snapshot اطلاعات شرکت و ویزیتور
             const orderResult = await db
                 .from("pharmacy_purchase_orders")
                 .insert({
@@ -512,7 +513,6 @@
                 .insert(itemsPayload);
 
             if (itemsResult.error) {
-                // سفارش بدون اقلام باقی نماند
                 const cleanup = await db
                     .from("pharmacy_purchase_orders")
                     .delete()
@@ -526,7 +526,6 @@
                 throw itemsResult.error;
             }
 
-            // تغییر وضعیت کسری‌ها به سفارش داده‌شده
             const shortageIds = cart.map(item => item.shortage_id);
 
             const shortageUpdate = await db
@@ -544,7 +543,6 @@
 
             renderCart();
 
-            // انتخاب شرکت پخش حفظ می‌شود
             await loadShortages();
             await loadSavedOrders();
 
@@ -602,6 +600,18 @@
         }
 
         savedOrdersData = completeOrders;
+
+        // حذف شناسه فاکتورهایی که دیگر وجود ندارند
+        const existingIds = new Set(
+            completeOrders.map(order => String(order.id))
+        );
+
+        for (const id of expandedOrderIds) {
+            if (!existingIds.has(String(id))) {
+                expandedOrderIds.delete(id);
+            }
+        }
+
         renderSavedOrders();
     }
 
@@ -611,7 +621,17 @@
             <div class="saved-order-item"
                 data-order-item-id="${Number(item.id)}">
 
-                <h4>${escapeHTML(item.medicine_name || "بدون نام")}</h4>
+                <div class="saved-item-heading">
+
+                    <button type="button"
+                        class="item-edit-button"
+                        data-edit-order-item="${Number(item.id)}">
+                        ✏️ ویرایش
+                    </button>
+
+                    <h4>${escapeHTML(item.medicine_name || "بدون نام")}</h4>
+
+                </div>
 
                 <div class="saved-item-summary">
                     <span>
@@ -634,12 +654,6 @@
                         ${escapeHTML(item.expiry_date || "—")}
                     </span>
                 </div>
-
-                <button type="button"
-                    class="item-edit-button"
-                    data-edit-order-item="${Number(item.id)}">
-                    ✏️ ویرایش
-                </button>
 
                 <div class="item-edit-form" hidden>
 
@@ -702,7 +716,7 @@
         `;
     }
 
-    // جستجوی سفارش‌ها
+    // نمایش سفارش‌ها با حفظ وضعیت کشوی هر فاکتور
     function renderSavedOrders() {
         const mode = $("savedSearchMode").value;
         const medicineSearch = normalizeText($("savedMedicineSearch").value);
@@ -739,34 +753,57 @@
             return;
         }
 
-        $("savedOrders").innerHTML = filteredOrders.map(order => `
-            <article class="saved-order"
-                data-order-id="${Number(order.id)}">
+        $("savedOrders").innerHTML = filteredOrders.map(order => {
+            const isExpanded = expandedOrderIds.has(String(order.id));
 
-                <h3>شرکت پخش: ${escapeHTML(order.supplier_name)}</h3>
+            return `
+                <article class="saved-order"
+                    data-order-id="${Number(order.id)}">
 
-                <div class="saved-order-info">
-                    <p>شماره سفارش: ${formatNumber(order.id)}</p>
-                    <p>تاریخ سفارش: ${formatDate(order.created_at)}</p>
-                    <p>تعداد اقلام: ${formatNumber(order.items.length)}</p>
-                    <p>شناسه ملی شرکت: ${escapeHTML(order.supplier_national_id || "—")}</p>
-                    <p>نام ویزیتور: ${escapeHTML(order.visitor_name || "—")}</p>
-                    <p>موبایل ویزیتور: ${escapeHTML(order.visitor_phone || "—")}</p>
-                    <p>وضعیت: ${escapeHTML(order.status || "—")}</p>
-                </div>
+                    <div class="saved-order-heading">
 
-                ${order.notes
-                    ? `<p>توضیحات سفارش: ${escapeHTML(order.notes)}</p>`
-                    : ""}
+                        <button type="button"
+                            class="invoice-toggle"
+                            data-toggle-invoice="${Number(order.id)}"
+                            aria-expanded="${isExpanded}"
+                            aria-controls="invoice-content-${Number(order.id)}"
+                            title="${isExpanded ? "بستن فاکتور" : "نمایش فاکتور"}">
+                            <span class="arrow">▼</span>
+                        </button>
 
-                <h4 class="saved-items-title">داروهای این سفارش</h4>
+                        <h3>شرکت پخش: ${escapeHTML(order.supplier_name)}</h3>
 
-                ${order.items.length
-                    ? order.items.map(renderSavedItem).join("")
-                    : '<p class="empty">اقلامی برای این سفارش ثبت نشده است.</p>'
-                }
-            </article>
-        `).join("");
+                    </div>
+
+                    <div id="invoice-content-${Number(order.id)}"
+                         class="saved-order-content"
+                         ${isExpanded ? "" : "hidden"}>
+
+                        <div class="saved-order-info">
+                            <p>شماره سفارش: ${formatNumber(order.id)}</p>
+                            <p>تاریخ سفارش: ${formatDate(order.created_at)}</p>
+                            <p>تعداد اقلام: ${formatNumber(order.items.length)}</p>
+                            <p>شناسه ملی شرکت: ${escapeHTML(order.supplier_national_id || "—")}</p>
+                            <p>نام ویزیتور: ${escapeHTML(order.visitor_name || "—")}</p>
+                            <p>موبایل ویزیتور: ${escapeHTML(order.visitor_phone || "—")}</p>
+                            <p>وضعیت: ${escapeHTML(order.status || "—")}</p>
+                        </div>
+
+                        ${order.notes
+                            ? `<p>توضیحات سفارش: ${escapeHTML(order.notes)}</p>`
+                            : ""}
+
+                        <h4 class="saved-items-title">داروهای این سفارش</h4>
+
+                        ${order.items.length
+                            ? order.items.map(renderSavedItem).join("")
+                            : '<p class="empty">اقلامی برای این سفارش ثبت نشده است.</p>'
+                        }
+
+                    </div>
+                </article>
+            `;
+        }).join("");
     }
 
     // نمایش یا مخفی کردن فیلدهای جستجو
@@ -779,6 +816,32 @@
         renderSavedOrders();
     }
 
+    // باز و بسته کردن کشوی اصلی سفارش‌ها
+    function toggleMainSavedOrders() {
+        const button = $("savedOrdersMainToggle");
+        const content = $("savedOrdersMainContent");
+        const isOpen = button.getAttribute("aria-expanded") === "true";
+
+        button.setAttribute("aria-expanded", String(!isOpen));
+        content.hidden = isOpen;
+
+        $("savedOrdersMainToggleText").textContent =
+            isOpen ? "نمایش سفارش‌ها" : "بستن سفارش‌ها";
+    }
+
+    // باز و بسته کردن فاکتور مستقل
+    function toggleInvoice(orderId) {
+        const id = String(orderId);
+
+        if (expandedOrderIds.has(id)) {
+            expandedOrderIds.delete(id);
+        } else {
+            expandedOrderIds.add(id);
+        }
+
+        renderSavedOrders();
+    }
+
     // باز و بسته کردن فرم ویرایش
     function toggleItemEdit(card, open) {
         const form = card.querySelector(".item-edit-form");
@@ -787,7 +850,7 @@
         if (!form || !button) return;
 
         form.hidden = !open;
-        button.textContent = open ? "بستن ویرایش" : "✏️ ویرایش";
+        button.textContent = open ? "بستن" : "✏️ ویرایش";
     }
 
     // ذخیره تغییرات یک قلم سفارش
@@ -843,7 +906,6 @@
 
             if (result.error) throw result.error;
 
-            // به‌روزرسانی داده محلی
             for (const order of savedOrdersData) {
                 const item = order.items.find(
                     row => Number(row.id) === Number(itemId)
@@ -873,6 +935,14 @@
 
     // رویدادهای بخش سفارش‌های ثبت‌شده
     $("savedOrders").addEventListener("click", event => {
+
+        const invoiceButton = event.target.closest("[data-toggle-invoice]");
+
+        if (invoiceButton) {
+            toggleInvoice(invoiceButton.dataset.toggleInvoice);
+            return;
+        }
+
         const editButton = event.target.closest("[data-edit-order-item]");
 
         if (editButton) {
@@ -1011,12 +1081,16 @@
 
     $("saveOrderBtn").addEventListener("click", saveOrder);
 
+    $("savedOrdersMainToggle").addEventListener(
+        "click",
+        toggleMainSavedOrders
+    );
+
     $("savedSearchMode").addEventListener("change", updateSearchFields);
 
     $("savedMedicineSearch").addEventListener("input", renderSavedOrders);
     $("savedSupplierSearch").addEventListener("input", renderSavedOrders);
 
-    // در حالت هر دو، هر دو فیلد فعال هستند.
     updateSearchFields();
 
     // شروع برنامه
