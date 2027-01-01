@@ -1,4 +1,3 @@
-
 (() => {
 "use strict";
 
@@ -1091,7 +1090,7 @@ async function restoreShortage(item, order) {
     }
 
     // داروی دستی: یک رکورد کسری جدید ایجاد می‌کنیم.
-    // dosage_form اجباری است و هرگز null ارسال نمی‌شود.
+    // ستون‌های اجباری dosage_form و unit مقدار معتبر دریافت می‌کنند.
     const dosageForm = String(item.dosage || "").trim() || "سایر";
 
     const insertResult = await db
@@ -1107,6 +1106,7 @@ async function restoreShortage(item, order) {
             dosage_form: dosageForm,
             strength: null,
             quantity: Number(item.quantity) || 1,
+            unit: "عدد",
             notes: `بازگشت از سفارش شماره ${order.id}`,
             status: "waiting",
             ordered_at: null,
@@ -1158,7 +1158,6 @@ async function rollbackRestoredShortage(restored) {
 
 // بررسی و حذف فاکتور خالی
 async function deleteEmptyOrder(orderId) {
-    // ابتدا بررسی می‌کنیم آیا قلمی در فاکتور باقی مانده است.
     const itemsResult = await db
         .from("pharmacy_order_items")
         .select("id")
@@ -1173,13 +1172,10 @@ async function deleteEmptyOrder(orderId) {
         );
     }
 
-    // اگر قلمی باقی مانده باشد، فاکتور حذف نمی‌شود.
     if (itemsResult.data?.length > 0) {
         return false;
     }
 
-    // فاکتور خالی حذف می‌شود.
-    // select باعث می‌شود نتیجه واقعی حذف را بررسی کنیم.
     const deleteResult = await db
         .from("pharmacy_purchase_orders")
         .delete()
@@ -1248,15 +1244,12 @@ async function deleteOrderItem(itemId, button) {
             );
         }
 
-        // حذف قلم قطعی شده است؛ از اینجا rollback نباید انجام شود.
         itemDeleted = true;
 
-        // به‌روزرسانی اطلاعات محلی
         found.order.items = found.order.items.filter(
             item => Number(item.id) !== Number(itemId)
         );
 
-        // مرحله سوم: اگر فاکتور خالی شد، خود فاکتور را حذف می‌کنیم.
         let emptyOrderDeleted = false;
         let emptyOrderError = null;
 
@@ -1267,7 +1260,6 @@ async function deleteOrderItem(itemId, button) {
             console.error("خطا در حذف فاکتور خالی:", error);
         }
 
-        // تازه‌سازی اطلاعات صفحه
         let refreshError = null;
 
         try {
@@ -1312,7 +1304,6 @@ async function deleteOrderItem(itemId, button) {
     } catch (error) {
         console.error(error);
 
-        // فقط اگر حذف قلم قطعی نشده باشد، کسری را rollback می‌کنیم.
         if (!itemDeleted) {
             await rollbackRestoredShortage(restored);
         }
