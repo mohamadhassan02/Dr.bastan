@@ -52,8 +52,15 @@
             font-size: 14px;
         }
 
-        button { font-family: inherit; cursor: pointer; }
-        button:disabled { opacity: .6; cursor: not-allowed; }
+        button {
+            font-family: inherit;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+        }
 
         .secondary-button {
             background: #eef1f5 !important;
@@ -155,10 +162,14 @@
         }
 
         .cart-grid .form-group,
-        .saved-item-grid .form-group { margin-bottom: 8px; }
+        .saved-item-grid .form-group {
+            margin-bottom: 8px;
+        }
 
         .cart-grid label,
-        .saved-item-grid label { font-size: 11px; }
+        .saved-item-grid label {
+            font-size: 11px;
+        }
 
         .remove-button {
             border: 1px solid #f0caca;
@@ -283,18 +294,53 @@
             line-height: 1.9;
         }
 
-        .saved-item-summary strong { color: #192944; }
+        .saved-item-summary strong {
+            color: #192944;
+        }
 
-        .item-edit-button,
+        /* طراحی دکمه ویرایش هر قلم */
+        .item-edit-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            min-width: 110px;
+            padding: 11px 18px;
+            margin-top: 10px;
+            background: #192944 !important;
+            color: #ffffff !important;
+            border: 1px solid #192944 !important;
+            border-radius: 9px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .item-edit-button:hover {
+            background: #2c4265 !important;
+        }
+
+        .item-edit-button:active {
+            transform: scale(.97);
+        }
+
+        .item-edit-button:focus-visible {
+            outline: 3px solid #c9a45c;
+            outline-offset: 3px;
+        }
+
         .item-save-button,
         .item-cancel-button {
             border: 0;
             border-radius: 8px;
-            padding: 9px 13px;
+            padding: 10px 15px;
             font-size: 12px;
+            font-weight: 700;
         }
 
-        .item-edit-button,
         .item-cancel-button {
             background: #eef1f5;
             color: #192944;
@@ -338,7 +384,10 @@
             padding: 20px;
         }
 
-        .modal-actions { display: flex; gap: 9px; }
+        .modal-actions {
+            display: flex;
+            gap: 9px;
+        }
 
         .modal-actions button {
             flex: 1;
@@ -365,14 +414,24 @@
 
         @media (max-width: 520px) {
             .supplier-area,
-            .saved-search-fields { grid-template-columns: 1fr; }
+            .saved-search-fields {
+                grid-template-columns: 1fr;
+            }
 
-            .saved-order-info { grid-template-columns: 1fr; }
+            .saved-order-info {
+                grid-template-columns: 1fr;
+            }
         }
 
         @media (max-width: 420px) {
             .cart-grid,
-            .saved-item-grid { grid-template-columns: 1fr 1fr; }
+            .saved-item-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .item-edit-button {
+                width: 100%;
+            }
         }
     </style>
 </head>
