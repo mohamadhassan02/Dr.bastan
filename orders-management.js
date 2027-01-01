@@ -1,3 +1,4 @@
+
 (() => {
     "use strict";
 
@@ -365,7 +366,7 @@
     function renderCart() {
         if (!cart.length) {
             $("orderCart").innerHTML =
-                '<p class="empty">هنوز دارویی به سفارش اضافه نشده است.</p>';
+                '<p class="empty">هنوز دارویی به سبد سفارش اضافه نشده است.</p>';
             return;
         }
 
@@ -627,6 +628,12 @@
                         class="item-edit-button"
                         data-edit-order-item="${Number(item.id)}">
                         ✏️ ویرایش
+                    </button>
+
+                    <button type="button"
+                        class="item-delete-button"
+                        data-delete-order-item="${Number(item.id)}">
+                        🗑 حذف
                     </button>
 
                     <h4>${escapeHTML(item.medicine_name || "بدون نام")}</h4>
@@ -933,6 +940,52 @@
         }
     }
 
+    // حذف یک قلم از سفارش ثبت‌شده
+    async function deleteOrderItem(itemId, button) {
+        const confirmed = confirm(
+            "آیا مطمئنی که می‌خواهی این دارو را از سفارش حذف کنی؟"
+        );
+
+        if (!confirmed) return;
+
+        button.disabled = true;
+        button.textContent = "در حال حذف...";
+
+        try {
+            const result = await db
+                .from("pharmacy_order_items")
+                .delete()
+                .eq("id", itemId)
+                .eq("pharmacy_id", pharmacyId)
+                .select("id");
+
+            if (result.error) throw result.error;
+
+            if (!result.data || result.data.length === 0) {
+                throw new Error(
+                    "قلم سفارش حذف نشد یا اجازه حذف آن را نداری."
+                );
+            }
+
+            // حذف قلم از اطلاعات محلی
+            for (const order of savedOrdersData) {
+                order.items = order.items.filter(
+                    item => Number(item.id) !== Number(itemId)
+                );
+            }
+
+            renderSavedOrders();
+            showMessage("دارو با موفقیت از سفارش حذف شد.");
+
+        } catch (error) {
+            console.error(error);
+            alert("خطا در حذف دارو: " + error.message);
+
+            button.disabled = false;
+            button.textContent = "🗑 حذف";
+        }
+    }
+
     // رویدادهای بخش سفارش‌های ثبت‌شده
     $("savedOrders").addEventListener("click", event => {
 
@@ -940,6 +993,14 @@
 
         if (invoiceButton) {
             toggleInvoice(invoiceButton.dataset.toggleInvoice);
+            return;
+        }
+
+        const deleteButton = event.target.closest("[data-delete-order-item]");
+
+        if (deleteButton) {
+            const itemId = Number(deleteButton.dataset.deleteOrderItem);
+            deleteOrderItem(itemId, deleteButton);
             return;
         }
 
