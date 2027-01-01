@@ -1,4 +1,3 @@
-
 (() => {
 "use strict";
 
@@ -37,12 +36,12 @@ function number(value) {
 }
 
 function dateText(value) {
-    if (!value) return "—";
+    if (!value) return "ثبت نشده";
 
     const d = new Date(value);
 
     return Number.isNaN(d.getTime())
-        ? "—"
+        ? "ثبت نشده"
         : d.toLocaleDateString("fa-IR");
 }
 
@@ -70,11 +69,6 @@ function showMessage(message, error = false) {
     el.textContent = message;
     el.style.background = error ? "#fdeaea" : "#eef5f1";
     el.style.color = error ? "#b33a3a" : "#24744d";
-}
-
-function getTotalReceived(item) {
-    return toNumber(item.received_total) +
-        toNumber(item.offer_total);
 }
 
 function getTodayOrderIds() {
@@ -150,7 +144,7 @@ async function loadOrders() {
             const historyResult = await db
                 .from("pharmacy_delivery_items")
                 .select(
-                    "order_item_id, received_quantity, offer_received_quantity"
+                    "order_item_id, received_quantity, offer_received_quantity, expiry_date, created_at"
                 )
                 .eq("pharmacy_id", pharmacyId)
                 .in("order_item_id", itemIds);
@@ -163,7 +157,9 @@ async function loadOrders() {
                 if (!totals[key]) {
                     totals[key] = {
                         received: 0,
-                        offer: 0
+                        offer: 0,
+                        latestExpiry: null,
+                        latestExpiryTime: 0
                     };
                 }
 
@@ -171,19 +167,32 @@ async function loadOrders() {
                 totals[key].offer += toNumber(
                     row.offer_received_quantity
                 );
+
+                if (row.expiry_date) {
+                    const timestamp = row.created_at
+                        ? new Date(row.created_at).getTime()
+                        : 0;
+
+                    if (
+                        !totals[key].latestExpiry ||
+                        timestamp >= totals[key].latestExpiryTime
+                    ) {
+                        totals[key].latestExpiry = row.expiry_date;
+                        totals[key].latestExpiryTime = timestamp;
+                    }
+                }
             }
         }
 
         const calculatedItems = items.map(item => {
             const total = totals[String(item.id)] || {
                 received: 0,
-                offer: 0
+                offer: 0,
+                latestExpiry: null
             };
 
             const ordered = toNumber(item.quantity);
             const receivedTotal = total.received + total.offer;
-
-            // تحویل عادی و اشانتیون هر دو جزو مقدار دریافتی هستند.
             const remaining = Math.max(0, ordered - receivedTotal);
 
             return {
@@ -192,6 +201,10 @@ async function loadOrders() {
                 offer_total: total.offer,
                 total_delivered: receivedTotal,
                 remaining,
+                // تاریخ آخرین محموله ثبت‌شده، در صورت وجود،
+                // برای نمایش تاریخ انقضا استفاده می‌شود.
+                display_expiry_date:
+                    total.latestExpiry || item.expiry_date || null,
                 item_status: remaining === 0
                     ? "delivered"
                     : receivedTotal > 0
@@ -347,7 +360,7 @@ function getFilteredOrders() {
     });
 }
 
-// ساخت وضعیت اولیه هر قلم
+// ساخت وضعیت هر قلم
 function renderMedicineStatus(item) {
     const ordered = toNumber(item.quantity);
     const received = toNumber(item.total_delivered);
@@ -372,13 +385,11 @@ function renderMedicineStatus(item) {
     `;
 }
 
-// نمایش اقلام یک فاکتور
+// نمایش اقلام فاکتور
 function renderMedicineItem(item) {
     const itemId = Number(item.id);
     const ordered = toNumber(item.quantity);
-    const normalReceived = toNumber(item.received_total);
-    const offerReceived = toNumber(item.offer_total);
-    const totalReceived = normalReceived + offerReceived;
+    const totalReceived = toNumber(item.total_delivered);
     const remaining = Math.max(0, ordered - totalReceived);
     const isComplete = remaining === 0;
 
@@ -389,12 +400,11 @@ function renderMedicineItem(item) {
             <h4>${escapeHTML(item.medicine_name)}</h4>
 
             <div class="medicine-info">
-                <span>دوز: ${escapeHTML(item.dosage || "—")}</span>
-                <span>تعداد سفارش: ${number(ordered)}</span>
-                <span>تحویل عادی قبلی: ${number(normalReceived)}</span>
-                <span>اشانتیون قبلی: ${number(offerReceived)}</span>
-                <span>مجموع دریافتی: ${number(totalReceived)}</span>
-                <span>باقی‌مانده: ${number(remaining)}</span>
+                <span>تعداد درخواستی: ${number(ordered)}</span>
+                <span>
+                    تاریخ انقضا:
+                    ${dateText(item.display_expiry_date)}
+                </span>
             </div>
 
             <div class="medicine-check-row">
@@ -445,7 +455,7 @@ function renderMedicineItem(item) {
                         </div>
 
                         <div class="field">
-                            <label>تاریخ انقضا</label>
+                            <label>تاریخ انقضای محموله دریافتی</label>
                             <input type="date"
                                 data-expiry="${itemId}">
                         </div>
@@ -469,7 +479,7 @@ function renderMedicineItem(item) {
                 </div>
             ` : `
                 <p class="tag success" style="margin-top:12px">
-                    مقدار این قلم به‌طور کامل تحویل شده است.
+                    این قلم به‌طور کامل تحویل شده است.
                 </p>
             `}
 
@@ -612,6 +622,7 @@ function updateMedicinePreview(card, itemId) {
     const remaining = toNumber(medicine.remaining);
 
     const finalTotal = previousTotal + currentStage;
+
     const invalid =
         !Number.isInteger(normal) ||
         !Number.isInteger(offer) ||
@@ -732,75 +743,48 @@ function renderHistory() {
     }).join("");
 }
 
-// بروزرسانی وضعیت کسری مرتبط با قلم سفارش
+// بروزرسانی کسری مرتبط با قلم سفارش
 async function updateShortageAfterDelivery(item, remaining) {
     const now = new Date().toISOString();
 
-    if (item.shortage_id) {
-        const result = await db
-            .from("pharmacy_shortages")
-            .update({
-                quantity: remaining,
-                status: remaining > 0 ? "partial" : "delivered",
-                updated_at: now
-            })
-            .eq("id", item.shortage_id)
-            .eq("pharmacy_id", pharmacyId)
-            .select("id");
-
-        if (result.error) throw result.error;
-
-        if (!result.data?.length) {
-            throw new Error(
-                "به‌روزرسانی کسری داروی " +
-                item.medicine_name + " انجام نشد."
-            );
-        }
-
+    // اگر قلم سفارش به کسری متصل نیست، کسری جدید خودکار نساز.
+    // این کار مانع خطاهای جانبی در ثبت تحویل می‌شود.
+    if (!item.shortage_id) {
         return;
     }
 
+    let updateData;
+
     if (remaining > 0) {
-        const insertResult = await db
-            .from("pharmacy_shortages")
-            .insert({
-                pharmacy_id: pharmacyId,
-                created_by: currentUser.id,
-                created_by_name:
-                    currentUser.user_metadata?.full_name ||
-                    currentUser.email ||
-                    "کاربر",
-                name: item.medicine_name,
-                dosage_form: item.dosage || "سایر",
-                strength: null,
-                quantity: remaining,
-                unit: "عدد",
-                notes: "کسری تحویل از سفارش",
-                status: "partial",
-                ordered_at: now,
-                updated_at: now
-            })
-            .select("id")
-            .single();
+        // شرط دیتابیس quantity >= 1 است.
+        updateData = {
+            quantity: Math.max(1, Math.ceil(remaining)),
+            status: "partial",
+            updated_at: now
+        };
+    } else {
+        // وقتی مانده صفر است، quantity را صفر نمی‌کنیم.
+        // مقدار قبلی حفظ می‌شود و فقط وضعیت تغییر می‌کند.
+        updateData = {
+            status: "delivered",
+            updated_at: now
+        };
+    }
 
-        if (insertResult.error) throw insertResult.error;
+    const result = await db
+        .from("pharmacy_shortages")
+        .update(updateData)
+        .eq("id", item.shortage_id)
+        .eq("pharmacy_id", pharmacyId)
+        .select("id");
 
-        const linkResult = await db
-            .from("pharmacy_order_items")
-            .update({
-                shortage_id: insertResult.data.id
-            })
-            .eq("id", item.id)
-            .eq("pharmacy_id", pharmacyId)
-            .select("id");
+    if (result.error) throw result.error;
 
-        if (linkResult.error) throw linkResult.error;
-
-        if (!linkResult.data?.length) {
-            throw new Error(
-                "رکورد کسری ایجاد شد اما اتصال آن به قلم سفارش انجام نشد."
-            );
-        }
+    if (!result.data?.length) {
+        throw new Error(
+            "به‌روزرسانی کسری داروی " +
+            item.medicine_name + " انجام نشد."
+        );
     }
 }
 
@@ -905,10 +889,12 @@ async function saveDelivery(orderId, button) {
             `[data-confirm="${item.id}"]`
         );
 
+        // قلمی که ویرایشگر آن باز نشده، در این مرحله ثبت نمی‌شود.
         if (!receivedInput || !offerInput) continue;
 
         const received = Number(receivedInput.value || 0);
         const offer = Number(offerInput.value || 0);
+
         const expiry = card.querySelector(
             `[data-expiry="${item.id}"]`
         )?.value || null;
@@ -945,10 +931,8 @@ async function saveDelivery(orderId, button) {
             return;
         }
 
-        // قلمی که در این مرحله هیچ دریافتی ندارد ثبت نمی‌شود.
         if (stageTotal === 0) continue;
 
-        // مقدار واردشده باید صریحاً توسط کاربر تأیید شده باشد.
         if (!confirmInput?.checked) {
             alert(
                 "لطفاً مقدار دریافتی داروی «" +
@@ -970,7 +954,8 @@ async function saveDelivery(orderId, button) {
 
     if (!deliveryItems.length) {
         alert(
-            "برای ثبت تحویل، حداقل مقدار دریافتی یک دارو را وارد و تأیید کن."
+            "برای ثبت تحویل، ابتدا روی مداد دارو کلیک کن، " +
+            "تعداد دریافتی را وارد و تأیید کن."
         );
         return;
     }
@@ -1024,7 +1009,7 @@ async function saveDelivery(orderId, button) {
 
         itemsInserted = true;
 
-        // بروزرسانی کسری‌ها
+        // بروزرسانی کسری‌ها؛ خطای جانبی مانع ثبت تحویل نمی‌شود.
         const shortageErrors = [];
 
         for (const row of deliveryItems) {
@@ -1040,12 +1025,16 @@ async function saveDelivery(orderId, button) {
                 );
             } catch (error) {
                 console.error("Shortage update error:", error);
-                shortageErrors.push(error.message);
+                shortageErrors.push(
+                    row.item.medicine_name + ": " + error.message
+                );
             }
         }
 
         // محاسبه مجدد تکمیل سفارش از اطلاعات دیتابیس
         const refreshed = await calculateOrderCompletion(order.id);
+
+        let orderStatusError = null;
 
         if (refreshed.complete) {
             const updateOrder = await db
@@ -1064,25 +1053,25 @@ async function saveDelivery(orderId, button) {
                     updateOrder.error
                 );
 
-                shortageErrors.push(
-                    "وضعیت فاکتور در جدول سفارش بروزرسانی نشد."
-                );
+                orderStatusError =
+                    "وضعیت فاکتور در جدول سفارش بروزرسانی نشد.";
             }
         }
 
         await loadOrders();
         await loadHistory();
 
-        if (shortageErrors.length) {
+        if (shortageErrors.length || orderStatusError) {
             showMessage(
-                "تحویل ثبت شد، اما در بروزرسانی برخی اطلاعات جانبی مشکل وجود داشت.",
+                "تحویل ثبت شد، اما بعضی اطلاعات جانبی نیاز به بررسی دارند.",
                 true
             );
 
             alert(
-                "تحویل در تاریخچه ثبت شد.\n\n" +
-                "اما موارد زیر نیاز به بررسی دارند:\n" +
-                shortageErrors.join("\n")
+                "تحویل با موفقیت در تاریخچه ثبت شد.\n\n" +
+                "موارد جانبی نیازمند بررسی:\n" +
+                shortageErrors.join("\n") +
+                (orderStatusError ? "\n" + orderStatusError : "")
             );
         } else {
             showMessage(
@@ -1140,11 +1129,7 @@ async function saveDelivery(orderId, button) {
     } finally {
         savingOrders.delete(numericOrderId);
 
-        if (button.isConnected) {
-            button.disabled = false;
-            button.textContent = "ثبت تحویل این مرحله";
-        }
-
+        // پس از رندر مجدد، دکمه قبلی ممکن است از DOM خارج شده باشد.
         renderOrders();
     }
 }
@@ -1175,7 +1160,6 @@ function setupEvents() {
     });
 
     $("searchInput").addEventListener("input", renderOrders);
-
     $("statusFilter").addEventListener("change", renderOrders);
 
     // فیلتر کارت‌های آماری
@@ -1189,7 +1173,7 @@ function setupEvents() {
         });
     });
 
-    // باز و بسته کردن فرم ویرایش هر دارو
+    // باز و بسته کردن فرم ویرایش هر دارو و ثبت تحویل
     $("ordersList").addEventListener("click", event => {
         const editButton = event.target.closest("[data-toggle-editor]");
 
@@ -1272,10 +1256,7 @@ function setupEvents() {
         if (checkbox.checked && normal + offer <= 0) {
             checkbox.checked = false;
 
-            alert(
-                "ابتدا مقدار واقعی دریافتی را وارد کن."
-            );
-
+            alert("ابتدا مقدار واقعی دریافتی را وارد کن.");
             return;
         }
 
