@@ -32,6 +32,13 @@
             font-size: 13px;
         }
 
+        .page-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+            margin: 15px 0;
+        }
+
         .stats {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
@@ -109,6 +116,7 @@
 
         .secondary { background: #64766d; }
         .light-button { background: #edf4ef; color: #24744d; }
+        .back-button { background: #344b40; }
         .danger { background: #b94c4c; }
 
         .order-list { display: grid; gap: 13px; }
@@ -151,16 +159,66 @@
             border-radius: 10px;
             padding: 13px;
             margin: 10px 0;
+            background: #fff;
         }
 
-        .medicine-row h4 { margin: 0 0 10px; }
+        .medicine-main {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
 
-        .medicine-info {
+        .medicine-main-content {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .medicine-row h4 {
+            margin: 0 0 10px;
+            font-size: 14px;
+        }
+
+        .medicine-summary {
             display: flex;
             flex-wrap: wrap;
-            gap: 12px;
+            gap: 8px 18px;
             font-size: 12px;
             color: #697970;
+        }
+
+        .medicine-summary strong {
+            color: #344b40;
+        }
+
+        .edit-medicine-btn {
+            flex: 0 0 auto;
+            width: 40px;
+            height: 40px;
+            padding: 0;
+            border: 1px solid #dce9df;
+            border-radius: 9px;
+            background: #edf4ef;
+            color: #24744d;
+            font-size: 19px;
+            line-height: 1;
+        }
+
+        .edit-medicine-btn:hover { background: #dceee2; }
+
+        .medicine-editor {
+            margin-top: 13px;
+            padding: 13px;
+            border: 1px dashed #cbdcd1;
+            border-radius: 9px;
+            background: #fbfdfb;
+        }
+
+        .medicine-editor-title {
+            margin: 0 0 10px;
+            font-size: 12px;
+            color: #52665b;
+            font-weight: bold;
         }
 
         .delivery-inputs {
@@ -178,6 +236,86 @@
 
         .field { min-width: 0; }
         .delivery-form { margin-top: 15px; }
+
+        .medicine-check-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+
+        .medicine-check-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #986b12;
+        }
+
+        .medicine-check-status.complete { color: #23845b; }
+
+        .medicine-check-status .status-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #fff0cf;
+            font-size: 14px;
+        }
+
+        .medicine-check-status.complete .status-icon {
+            background: #dff4e7;
+        }
+
+        .confirm-delivery {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 12px;
+            padding: 10px;
+            border-radius: 8px;
+            background: #f0f5f1;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .confirm-delivery input {
+            width: 18px;
+            height: 18px;
+            min-width: 18px;
+            margin: 0;
+            accent-color: #23845b;
+            cursor: pointer;
+        }
+
+        .confirm-delivery.confirmed {
+            background: #e1f5e9;
+            color: #24744d;
+        }
+
+        .delivery-total {
+            margin-top: 10px;
+            padding: 9px;
+            border-radius: 7px;
+            background: #f1f7f3;
+            font-size: 12px;
+            color: #24744d;
+        }
+
+        .delivery-total.invalid {
+            background: #fdeaea;
+            color: #b33a3a;
+        }
+
+        .delivery-total.valid {
+            background: #e1f5e9;
+            color: #24744d;
+        }
 
         .history-item {
             border-right: 3px solid #23845b;
@@ -229,122 +367,6 @@
             transition: width .2s;
         }
 
-        .delivery-total {
-            margin-top: 10px;
-            padding: 9px;
-            border-radius: 7px;
-            background: #f1f7f3;
-            font-size: 12px;
-            color: #24744d;
-        }
-
-        /* نمایش وضعیت و ویرایش هر قلم */
-        .medicine-check-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin-top: 13px;
-            padding: 10px;
-            background: #f7faf8;
-            border-radius: 8px;
-        }
-
-        .medicine-check-info {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px;
-            font-size: 12px;
-        }
-
-        .medicine-check-status {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-weight: bold;
-            color: #986b12;
-        }
-
-        .medicine-check-status.complete {
-            color: #23845b;
-        }
-
-        .medicine-check-status .status-icon {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 23px;
-            height: 23px;
-            border-radius: 50%;
-            background: #fff0cf;
-            font-size: 15px;
-        }
-
-        .medicine-check-status.complete .status-icon {
-            background: #dff4e7;
-        }
-
-        .edit-medicine-btn {
-            min-width: 42px;
-            padding: 8px 11px;
-            background: #edf4ef;
-            color: #24744d;
-            font-size: 17px;
-            line-height: 1;
-        }
-
-        .medicine-editor {
-            margin-top: 12px;
-            padding: 12px;
-            border: 1px dashed #cbdcd1;
-            border-radius: 9px;
-            background: #fbfdfb;
-        }
-
-        .medicine-editor-title {
-            margin: 0 0 10px;
-            font-size: 12px;
-            color: #52665b;
-        }
-
-        .confirm-delivery {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-top: 12px;
-            padding: 10px;
-            border-radius: 8px;
-            background: #f0f5f1;
-            font-size: 12px;
-            cursor: pointer;
-        }
-
-        .confirm-delivery input {
-            width: 18px;
-            height: 18px;
-            min-width: 18px;
-            margin: 0;
-            accent-color: #23845b;
-            cursor: pointer;
-        }
-
-        .confirm-delivery.confirmed {
-            background: #e1f5e9;
-            color: #24744d;
-        }
-
-        .delivery-total.invalid {
-            background: #fdeaea;
-            color: #b33a3a;
-        }
-
-        .delivery-total.valid {
-            background: #e1f5e9;
-            color: #24744d;
-        }
-
         @media(max-width: 750px) {
             body { padding: 12px; }
             .stats { grid-template-columns: repeat(2, 1fr); }
@@ -354,6 +376,7 @@
         @media(max-width: 420px) {
             .delivery-inputs { grid-template-columns: 1fr; }
             .stat-number { font-size: 23px; }
+            .medicine-summary { gap: 7px 12px; }
         }
     </style>
 </head>
@@ -366,6 +389,14 @@
         <p class="muted">
             ثبت، پیگیری و مدیریت دریافت دارو از شرکت‌های پخش
         </p>
+
+        <div class="page-actions">
+            <button type="button"
+                class="back-button"
+                onclick="window.location.href='dashboard.html'">
+                ← بازگشت به داشبورد
+            </button>
+        </div>
     </header>
 
     <div id="connectionStatus" class="status">
@@ -373,38 +404,33 @@
     </div>
 
     <section class="stats">
-
-        <button type="button" class="stat-card active"
-            data-filter="pending">
+        <button type="button" class="stat-card active" data-filter="pending">
             <small>در انتظار تحویل</small>
             <span class="stat-number" id="pendingCount">۰</span>
         </button>
 
-        <button type="button" class="stat-card"
-            data-filter="delivered">
+        <button type="button" class="stat-card" data-filter="delivered">
             <small>تحویل کامل</small>
             <span class="stat-number" id="deliveredCount">۰</span>
         </button>
 
-        <button type="button" class="stat-card"
-            data-filter="partial">
+        <button type="button" class="stat-card" data-filter="partial">
             <small>تحویل ناقص</small>
             <span class="stat-number" id="partialCount">۰</span>
         </button>
 
-        <button type="button" class="stat-card"
-            data-filter="today">
+        <button type="button" class="stat-card" data-filter="today">
             <small>تحویل‌های امروز</small>
             <span class="stat-number" id="todayCount">۰</span>
         </button>
-
     </section>
 
     <section class="panel">
         <div class="section-title">
             <h2>فاکتورهای سفارش</h2>
-            <button type="button" class="light-button"
-                id="refreshBtn">↻ بروزرسانی</button>
+            <button type="button" class="light-button" id="refreshBtn">
+                ↻ بروزرسانی
+            </button>
         </div>
 
         <div class="toolbar">
@@ -444,16 +470,14 @@
             می‌تواند به موجودی انبار اضافه شود.
         </p>
 
-        <button type="button" disabled>
-            ثبت در موجودی انبار
-        </button>
+        <button type="button" disabled>ثبت در موجودی انبار</button>
     </section>
 
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://mohamadhassan02.github.io/dr.pharmacy/arianet-config.js?v=14"></script>
-<script src="https://mohamadhassan02.github.io/dr.pharmacy/delivery-management.js?v=3"></script>
+<script src="https://mohamadhassan02.github.io/dr.pharmacy/delivery-management.js?v=4"></script>
 
 </body>
 </html>
