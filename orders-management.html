@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -223,6 +222,64 @@
             font-size: 12px;
         }
 
+        /* دکمه‌های کشویی */
+        .section-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            padding: 12px 14px;
+            margin: 10px 0;
+            border: 1px solid #dfe4ec;
+            border-radius: 10px;
+            background: #192944;
+            color: white;
+            font-size: 13px;
+            font-weight: 700;
+            text-align: right;
+        }
+
+        .section-toggle .arrow {
+            display: inline-block;
+            transition: transform .2s;
+        }
+
+        .section-toggle[aria-expanded="true"] .arrow {
+            transform: rotate(180deg);
+        }
+
+        .section-toggle-content[hidden] {
+            display: none !important;
+        }
+
+        .section-toggle-content {
+            padding-top: 5px;
+        }
+
+        /* فرم افزودن دستی */
+        .manual-medicine-form {
+            padding: 13px;
+            margin-bottom: 14px;
+            border: 1px solid #e5e9ef;
+            border-radius: 10px;
+            background: #f8fafc;
+        }
+
+        .manual-medicine-form .form-group {
+            margin-bottom: 10px;
+        }
+
+        .manual-add-button {
+            width: 100%;
+            padding: 11px;
+            border: 0;
+            border-radius: 8px;
+            background: #24744d;
+            color: white;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
         .saved-order {
             background: #fbfcfe;
             border: 1px solid #e5e9ef;
@@ -231,7 +288,6 @@
             margin-bottom: 14px;
         }
 
-        /* عنوان شرکت و دکمه کشویی فاکتور */
         .saved-order-heading {
             display: flex;
             align-items: center;
@@ -314,7 +370,8 @@
         .saved-search-fields[hidden],
         .item-edit-form[hidden],
         .saved-orders-content[hidden],
-        .saved-order-content[hidden] {
+        .saved-order-content[hidden],
+        .section-toggle-content[hidden] {
             display: none !important;
         }
 
@@ -353,7 +410,6 @@
             color: #192944;
         }
 
-        /* دکمه ویرایش */
         .item-edit-button {
             display: inline-flex;
             align-items: center;
@@ -387,7 +443,6 @@
             outline-offset: 3px;
         }
 
-        /* دکمه حذف هر دارو */
         .item-delete-button {
             display: inline-flex;
             align-items: center;
@@ -457,7 +512,6 @@
             flex-wrap: wrap;
         }
 
-        /* کشوی اصلی سفارش‌های ثبت‌شده */
         .saved-orders-main-toggle {
             display: flex;
             align-items: center;
@@ -577,6 +631,7 @@
         در حال اتصال...
     </div>
 
+    <!-- شرکت پخش -->
     <section class="panel">
         <h2>🏢 شرکت پخش</h2>
 
@@ -630,26 +685,131 @@
 
     <div class="layout">
 
+        <!-- لیست کسری داروها -->
         <section class="panel">
+
             <h2>📋 لیست کسری داروها</h2>
+
             <p class="section-description">
                 دارو را انتخاب کن یا به سمت سبد سفارش بکش.
             </p>
 
-            <input id="shortageSearch" class="search-input"
-                   type="search" placeholder="جست‌وجوی نام دارو...">
+            <button type="button"
+                    id="shortageMainToggle"
+                    class="section-toggle"
+                    aria-expanded="true"
+                    aria-controls="shortageMainContent">
 
-            <div id="shortageList">
-                <p class="empty">در حال دریافت کسری‌ها...</p>
+                <span id="shortageMainToggleText">بستن لیست کسری</span>
+                <span class="arrow">▼</span>
+            </button>
+
+            <div id="shortageMainContent" class="section-toggle-content">
+
+                <input id="shortageSearch"
+                       class="search-input"
+                       type="search"
+                       placeholder="جست‌وجوی نام دارو...">
+
+                <div id="shortageList">
+                    <p class="empty">در حال دریافت کسری‌ها...</p>
+                </div>
+
             </div>
         </section>
 
+        <!-- سبد سفارش و افزودن دستی -->
         <section class="panel">
+
             <h2>🛒 سبد سفارش</h2>
+
             <p class="section-description">
                 نام دارو، دوز، تعداد، آفر و تاریخ انقضا را بررسی کن.
             </p>
 
+            <!-- فرم افزودن دستی دارو -->
+            <button type="button"
+                    id="manualMedicineToggle"
+                    class="section-toggle"
+                    aria-expanded="false"
+                    aria-controls="manualMedicineContent">
+
+                <span id="manualMedicineToggleText">
+                    ＋ افزودن دستی دارو به فاکتور
+                </span>
+
+                <span class="arrow">▼</span>
+            </button>
+
+            <div id="manualMedicineContent"
+                 class="section-toggle-content"
+                 hidden>
+
+                <div class="manual-medicine-form">
+
+                    <p class="section-description">
+                        اگر دارویی در لیست کسری نیست، مشخصات آن را وارد کن
+                        تا مستقیماً به فاکتور اضافه شود.
+                    </p>
+
+                    <div class="form-group">
+                        <label for="manualMedicineName">
+                            نام دارو <span class="required">*</span>
+                        </label>
+
+                        <input type="text"
+                               id="manualMedicineName"
+                               placeholder="نام دارو را وارد کن">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="manualDosage">دوز / قدرت دارو</label>
+
+                        <input type="text"
+                               id="manualDosage"
+                               placeholder="مثلاً ۵۰۰ میلی‌گرم">
+                    </div>
+
+                    <div class="cart-grid">
+
+                        <div class="form-group">
+                            <label for="manualQuantity">تعداد درخواستی</label>
+
+                            <input type="number"
+                                   id="manualQuantity"
+                                   min="1"
+                                   step="1"
+                                   value="1">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="manualOfferQuantity">تعداد آفر</label>
+
+                            <input type="number"
+                                   id="manualOfferQuantity"
+                                   min="0"
+                                   step="1"
+                                   value="0">
+                        </div>
+
+                    </div>
+
+                    <div class="form-group">
+                        <label for="manualExpiryDate">تاریخ انقضا</label>
+
+                        <input type="date" id="manualExpiryDate">
+                    </div>
+
+                    <button type="button"
+                            id="addManualMedicineBtn"
+                            class="manual-add-button">
+                        ＋ افزودن دارو به فاکتور
+                    </button>
+
+                </div>
+            </div>
+
+            <!-- اقلام سبد -->
             <div id="orderCart" class="cart">
                 <p class="empty">هنوز دارویی به سفارش اضافه نشده است.</p>
             </div>
@@ -659,10 +819,12 @@
                     ثبت نهایی سفارش
                 </button>
             </div>
+
         </section>
 
     </div>
 
+    <!-- سفارش‌های ثبت‌شده -->
     <section class="panel" style="margin-top:20px">
 
         <h2>📦 سفارش‌های ثبت‌شده</h2>
@@ -677,6 +839,7 @@
                 class="saved-orders-main-toggle"
                 aria-expanded="false"
                 aria-controls="savedOrdersMainContent">
+
             <span id="savedOrdersMainToggleText">نمایش سفارش‌ها</span>
             <span class="arrow">▼</span>
         </button>
@@ -689,6 +852,7 @@
 
                 <div class="form-group">
                     <label for="savedSearchMode">نوع جستجو</label>
+
                     <select id="savedSearchMode">
                         <option value="medicine">فقط نام دارو</option>
                         <option value="supplier">فقط نام شرکت</option>
@@ -698,19 +862,29 @@
 
                 <div id="savedMedicineSearchBox" class="form-group">
                     <label for="savedMedicineSearch">نام دارو</label>
-                    <input id="savedMedicineSearch" class="search-input"
-                           type="search" placeholder="نام دارو را وارد کن...">
+
+                    <input id="savedMedicineSearch"
+                           class="search-input"
+                           type="search"
+                           placeholder="نام دارو را وارد کن...">
                 </div>
 
-                <div id="savedSupplierSearchBox" class="form-group" hidden>
+                <div id="savedSupplierSearchBox"
+                     class="form-group"
+                     hidden>
+
                     <label for="savedSupplierSearch">نام شرکت پخش</label>
-                    <input id="savedSupplierSearch" class="search-input"
-                           type="search" placeholder="نام شرکت پخش را وارد کن...">
+
+                    <input id="savedSupplierSearch"
+                           class="search-input"
+                           type="search"
+                           placeholder="نام شرکت پخش را وارد کن...">
                 </div>
 
                 <p id="savedSearchStatus" class="saved-search-status">
                     نمایش آخرین سفارش‌ها
                 </p>
+
             </div>
 
             <div id="savedOrders">
@@ -722,30 +896,46 @@
 
 </main>
 
+<!-- پنجره افزودن شرکت -->
 <div class="modal" id="supplierModal">
+
     <div class="modal-content">
+
         <h2>افزودن شرکت پخش</h2>
 
         <div class="form-group">
             <label for="newSupplierName">نام شرکت</label>
-            <input id="newSupplierName" type="text"
-                   maxlength="150" placeholder="نام شرکت پخش">
+
+            <input id="newSupplierName"
+                   type="text"
+                   maxlength="150"
+                   placeholder="نام شرکت پخش">
         </div>
 
         <div class="modal-actions">
-            <button type="button" class="save" id="saveSupplierBtn">
+
+            <button type="button"
+                    class="save"
+                    id="saveSupplierBtn">
                 ذخیره شرکت
             </button>
-            <button type="button" class="cancel" id="closeSupplierBtn">
+
+            <button type="button"
+                    class="cancel"
+                    id="closeSupplierBtn">
                 انصراف
             </button>
+
         </div>
+
     </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script src="https://mohamadhassan02.github.io/dr.pharmacy/arianet-config.js?v=14"></script>
-<script src="https://mohamadhassan02.github.io/dr.pharmacy/orders-management.js?v=7"></script>
+
+<script src="https://mohamadhassan02.github.io/dr.pharmacy/orders-management.js?v=8"></script>
 
 </body>
 </html>
