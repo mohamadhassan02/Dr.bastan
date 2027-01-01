@@ -1,841 +1,569 @@
-const STORAGE_KEY = "pharmacy_tasks_v1";
-const PHARMACY_ID = 1;
+const CONFIG = window.ARIANET_CONFIG;
 
-const PROJECT_URL =
-    window.ARIANET_CONFIG?.url ||
-    "https://a4igcvsgy0i47oxreurz.baas.arianet.app";
+let db = null;
+let currentUser = null;
+let pharmacyId = null;
 
-const ANON_KEY = window.ARIANET_CONFIG?.anonKey;
+let templates = [];
+let employees = [];
+let assignments = [];
 
-if (!ANON_KEY || !window.supabase) {
-    alert("تنظیمات اتصال به آریانت پیدا نشد.");
-    throw new Error("Arianet configuration missing");
+const $ = (id) => document.getElementById(id);
+
+function showMessage(message, type = "error") {
+  const box = $("messageBox");
+  box.textContent = message;
+  box.className = `message ${type}`;
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-const client = window.supabase.createClient(
-    PROJECT_URL,
-    ANON_KEY
-);
-
-const $ = id => document.getElementById(id);
-
-const form = $("taskForm");
-const formSection = $("taskFormSection");
-const titleInput = $("taskTitle");
-const descriptionInput = $("taskDescription");
-const typeInput = $("taskType");
-const priorityInput = $("taskPriority");
-const dateInput = $("taskDate");
-const personInput = $("taskPerson");
-const taskList = $("taskList");
-const filterStatus = $("filterStatus");
-const filterType = $("filterType");
-const taskSearch = $("taskSearch");
-
-let tasks = [];
-let isManager = false;
-let employeeId = null;
-let employeeProfile = null;
-
-let permissions = {
-    can_view: false,
-    can_create: false,
-    can_update: false,
-    can_delete: false
-};
-
-const defaultTasks = [
-    ["بررسی حضور و غیاب کارکنان", "روزانه"],
-    ["بررسی برنامه شیفت‌های ۲۴ ساعته", "روزانه"],
-    ["دریافت گزارش تحویل شیفت قبل", "روزانه"],
-    ["بررسی کمبودهای اعلام‌شده توسط کارکنان", "روزانه"],
-    ["بررسی داروهای نزدیک به تاریخ انقضا", "روزانه"],
-    ["بررسی نظافت و نظم داروخانه", "روزانه"],
-    ["بررسی وضعیت صندوق و مغایرت‌های احتمالی", "روزانه"],
-    ["پیگیری نسخه‌ها و مشکلات بیمه", "روزانه"],
-    ["بررسی وظایف انجام‌نشده کارکنان", "روزانه"],
-    ["برنامه‌ریزی کارهای روز بعد", "روزانه"],
-
-    ["بررسی عملکرد و نظم کارکنان", "هفتگی"],
-    ["بررسی و تنظیم برنامه شیفت هفته آینده", "هفتگی"],
-    ["پیگیری سفارش‌های تأمین دارو", "هفتگی"],
-    ["بازرسی یخچال‌های دارویی و تجهیزات", "هفتگی"],
-    ["بررسی نظافت عمیق و بهداشت داروخانه", "هفتگی"],
-    ["برگزاری جلسه کوتاه با کارکنان", "هفتگی"],
-    ["بررسی شکایت‌ها و پیشنهادهای مشتریان", "هفتگی"],
-    ["پیگیری وظایف هفتگی عقب‌افتاده", "هفتگی"],
-
-    ["بررسی ساعت کاری و حقوق کارکنان", "ماهانه"],
-    ["بررسی اضافه‌کاری و مرخصی‌ها", "ماهانه"],
-    ["بررسی هزینه‌ها و درآمدهای ثبت‌شده", "ماهانه"],
-    ["پیگیری داروهای تاریخ‌گذشته و تعیین تکلیف آن‌ها", "ماهانه"],
-    ["ارزیابی عملکرد تأمین‌کنندگان", "ماهانه"],
-    ["بررسی وضعیت تجهیزات و تاریخ سرویس آن‌ها", "ماهانه"],
-    ["بررسی مجوزها و تعهدات اداری داروخانه", "ماهانه"],
-    ["تنظیم برنامه ماه آینده", "ماهانه"],
-    ["ارزیابی کلی عملکرد داروخانه", "ماهانه"]
-];
-
-function today() {
-    const d = new Date();
-    const offset = d.getTimezoneOffset();
-
-    return new Date(d.getTime() - offset * 60000)
-        .toISOString()
-        .slice(0, 10);
+function clearMessage() {
+  const box = $("messageBox");
+  box.textContent = "";
+  box.className = "message";
 }
 
-function showError(message) {
-    alert(message);
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
 }
 
-function can(action) {
-    return isManager || permissions[`can_${action}`] === true;
+function toPersianNumber(value) {
+  return Number(value || 0).toLocaleString("fa-IR");
 }
 
-function normalizeTask(row) {
-    return {
-        id: row.id,
-        title: row.title,
-        description: row.description || "",
-        type: row.type || "یک‌بار",
-        priority: row.priority || "عادی",
-        date: row.due_date || today(),
-        person: row.person || "",
-        done: row.done === true
-    };
+function setLoading(button, loading, loadingText = "در حال ثبت...") {
+  if (!button.dataset.originalText) {
+    button.dataset.originalText = button.textContent;
+  }
+
+  button.disabled = loading;
+  button.textContent = loading
+    ? loadingText
+    : button.dataset.originalText;
 }
 
-// تشخیص مدیر و کارمند از تابع واقعی پروژه
-async function resolveUserRole() {
-
-    const { data, error } = await client.auth.getSession();
-
-    if (error || !data.session) {
-        location.replace("./index.html");
-        throw new Error("نشست کاربر پیدا نشد.");
+async function initialize() {
+  try {
+    if (!CONFIG || !CONFIG.url || !CONFIG.anonKey) {
+      throw new Error("تنظیمات اتصال به آریانِت پیدا نشد.");
     }
 
-    const session = data.session;
-
-    const response = await fetch(
-        PROJECT_URL + "/functions/v1/resolve-login-role",
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "apikey": ANON_KEY,
-                "Authorization": "Bearer " + session.access_token
-            },
-            body: JSON.stringify({})
-        }
+    db = window.supabase.createClient(
+      CONFIG.url,
+      CONFIG.anonKey
     );
 
-    let result;
+    const { data: sessionData, error: sessionError } =
+      await db.auth.getSession();
 
-    try {
-        result = await response.json();
-    } catch {
-        throw new Error("پاسخ سرور معتبر نیست.");
+    if (sessionError) throw sessionError;
+
+    const session = sessionData.session;
+
+    if (!session) {
+      window.location.href = "./index.html";
+      return;
     }
 
-    if (!response.ok) {
-        throw new Error(
-            result.error || "بررسی دسترسی ناموفق بود."
-        );
-    }
+    currentUser = session.user;
 
-    if (result.role === "manager") {
-        isManager = true;
-        $("backLink").href = "./dashboard.html";
-        $("backLink").textContent = "بازگشت به پنل مدیریت";
-        return;
+    await loadManagerMembership();
+    await loadEmployees();
+    await loadTemplates();
+    await loadAssignments();
+
+    setupEvents();
+    renderAssignments();
+
+    $("pharmacyInfo").textContent =
+      `شناسه داروخانه: ${pharmacyId}`;
+
+  } catch (error) {
+    console.error("Tasks initialization error:", error);
+
+    showMessage(
+      error.message || "بارگذاری صفحه با خطا مواجه شد."
+    );
+  }
+}
+
+/* شناسایی داروخانه مدیر از روی عضویت واقعی */
+async function loadManagerMembership() {
+  const { data, error } = await db
+    .from("pharmacy_members")
+    .select("pharmacy_id, role")
+    .eq("user_id", currentUser.id)
+    .eq("role", "manager")
+    .limit(1);
+
+  if (error) throw error;
+
+  if (!data || data.length === 0) {
+    throw new Error(
+      "برای این حساب، عضویت مدیر داروخانه پیدا نشد. با حساب مدیر وارد شوید."
+    );
+  }
+
+  pharmacyId = data[0].pharmacy_id;
+}
+
+/* دریافت کارمندان فعال داروخانه */
+async function loadEmployees() {
+  const { data, error } = await db
+    .from("pharmacy_employees")
+    .select("id, name, username, role, is_active")
+    .eq("pharmacy_id", pharmacyId)
+    .eq("is_active", true)
+    .order("name");
+
+  if (error) throw error;
+
+  employees = data || [];
+
+  const select = $("employeeSelect");
+  const filter = $("employeeFilter");
+
+  select.innerHTML = '<option value="">انتخاب کارمند</option>';
+  filter.innerHTML = '<option value="all">همه کارمندان</option>';
+
+  employees.forEach((employee) => {
+    const option = document.createElement("option");
+    option.value = employee.id;
+    option.textContent =
+      `${employee.name} — ${employee.username || "بدون نام کاربری"}`;
+
+    select.appendChild(option);
+
+    const filterOption = document.createElement("option");
+    filterOption.value = employee.id;
+    filterOption.textContent = employee.name;
+
+    filter.appendChild(filterOption);
+  });
+
+  if (employees.length === 0) {
+    showMessage(
+      "هنوز کارمند فعالی برای این داروخانه ثبت نشده است."
+    );
+  }
+}
+
+/* دریافت ۲۰۰ الگوی آماده از جدول اصلی */
+async function loadTemplates() {
+  const { data, error } = await db
+    .from("pharmacy_task_templates")
+    .select("id, title, description, category, frequency, priority, sort_order")
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true })
+    .order("id", { ascending: true });
+
+  if (error) throw error;
+
+  templates = data || [];
+
+  const select = $("templateSelect");
+  select.innerHTML = "";
+
+  const emptyOption = document.createElement("option");
+  emptyOption.value = "";
+  emptyOption.textContent = "انتخاب الگوی وظیفه";
+  select.appendChild(emptyOption);
+
+  const customOption = document.createElement("option");
+  customOption.value = "custom";
+  customOption.textContent = "ثبت وظیفه دلخواه";
+  select.appendChild(customOption);
+
+  templates.forEach((template) => {
+    const option = document.createElement("option");
+    option.value = template.id;
+    option.textContent =
+      `${template.title} (${template.category})`;
+
+    select.appendChild(option);
+  });
+
+  if (templates.length === 0) {
+    showMessage("هیچ الگوی فعالی در جدول الگوهای وظایف پیدا نشد.");
+  }
+}
+
+/* دریافت وظایف تخصیص‌یافته همین داروخانه */
+async function loadAssignments() {
+  const { data, error } = await db
+    .from("pharmacy_task_assignments")
+    .select("*")
+    .eq("pharmacy_id", pharmacyId)
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+
+  assignments = data || [];
+}
+
+/* انتخاب الگو و پر کردن خودکار فرم */
+function handleTemplateChange() {
+  const selected = $("templateSelect").value;
+
+  if (!selected || selected === "custom") {
+    $("taskTitle").value = "";
+    $("taskDescription").value = "";
+    $("taskCategory").value = "";
+    $("taskFrequency").value = "یک‌بار";
+    $("taskPriority").value = "عادی";
+    return;
+  }
+
+  const template = templates.find(
+    (item) => String(item.id) === String(selected)
+  );
+
+  if (!template) return;
+
+  $("taskTitle").value = template.title || "";
+  $("taskDescription").value = template.description || "";
+  $("taskCategory").value = template.category || "";
+  $("taskFrequency").value = template.frequency || "یک‌بار";
+  $("taskPriority").value = template.priority || "عادی";
+}
+
+/* ثبت وظیفه جدید */
+async function createAssignment(event) {
+  event.preventDefault();
+  clearMessage();
+
+  const button = $("saveTaskBtn");
+
+  const employeeId = Number($("employeeSelect").value);
+  const selectedTemplate = $("templateSelect").value;
+
+  const title = $("taskTitle").value.trim();
+  const description = $("taskDescription").value.trim();
+  const category = $("taskCategory").value.trim();
+  const frequency = $("taskFrequency").value;
+  const priority = $("taskPriority").value;
+  const dueDate = $("dueDate").value || null;
+
+  if (!selectedTemplate) {
+    showMessage("لطفاً یک الگو انتخاب کنید یا وظیفه دلخواه را انتخاب کنید.");
+    return;
+  }
+
+  if (!employeeId || !employees.some(
+    (employee) => Number(employee.id) === employeeId
+  )) {
+    showMessage("لطفاً یک کارمند معتبر انتخاب کنید.");
+    return;
+  }
+
+  if (!title) {
+    showMessage("عنوان وظیفه را وارد کنید.");
+    return;
+  }
+
+  if (!frequency || !priority) {
+    showMessage("تکرار و اولویت وظیفه را مشخص کنید.");
+    return;
+  }
+
+  const templateId =
+    selectedTemplate === "custom"
+      ? null
+      : Number(selectedTemplate);
+
+  if (templateId && !templates.some(
+    (template) => Number(template.id) === templateId
+  )) {
+    showMessage("الگوی انتخاب‌شده معتبر نیست.");
+    return;
+  }
+
+  const payload = {
+    pharmacy_id: pharmacyId,
+    template_id: templateId,
+    employee_id: employeeId,
+    title,
+    description: description || null,
+    category: category || null,
+    frequency,
+    priority,
+    due_date: dueDate,
+    created_by: currentUser.id
+  };
+
+  try {
+    setLoading(button, true);
+
+    const { error } = await db
+      .from("pharmacy_task_assignments")
+      .insert(payload);
+
+    if (error) throw error;
+
+    $("taskForm").reset();
+
+    showMessage(
+      "وظیفه با موفقیت به کارمند تخصیص داده شد.",
+      "success"
+    );
+
+    await loadAssignments();
+    renderAssignments();
+
+  } catch (error) {
+    console.error("Create assignment error:", error);
+
+    showMessage(
+      error.message || "ثبت وظیفه انجام نشد."
+    );
+  } finally {
+    setLoading(button, false);
+  }
+}
+
+/* تغییر وضعیت انجام وظیفه */
+async function toggleAssignment(id, currentDone) {
+  clearMessage();
+
+  try {
+    const updateData = {
+      done: !currentDone,
+      completed_at: !currentDone
+        ? new Date().toISOString()
+        : null
+    };
+
+    const { error } = await db
+      .from("pharmacy_task_assignments")
+      .update(updateData)
+      .eq("id", id)
+      .eq("pharmacy_id", pharmacyId);
+
+    if (error) throw error;
+
+    await loadAssignments();
+    renderAssignments();
+
+    showMessage(
+      currentDone
+        ? "وظیفه به وضعیت انجام‌نشده برگشت."
+        : "وظیفه به‌عنوان انجام‌شده ثبت شد.",
+      "success"
+    );
+
+  } catch (error) {
+    console.error("Update assignment error:", error);
+
+    showMessage(
+      error.message || "تغییر وضعیت وظیفه انجام نشد."
+    );
+  }
+}
+
+/* حذف وظیفه */
+async function deleteAssignment(id) {
+  const confirmed = window.confirm(
+    "آیا از حذف این وظیفه مطمئن هستید؟"
+  );
+
+  if (!confirmed) return;
+
+  clearMessage();
+
+  try {
+    const { error } = await db
+      .from("pharmacy_task_assignments")
+      .delete()
+      .eq("id", id)
+      .eq("pharmacy_id", pharmacyId);
+
+    if (error) throw error;
+
+    await loadAssignments();
+    renderAssignments();
+
+    showMessage("وظیفه حذف شد.", "success");
+
+  } catch (error) {
+    console.error("Delete assignment error:", error);
+
+    showMessage(
+      error.message || "حذف وظیفه انجام نشد."
+    );
+  }
+}
+
+/* نمایش کارت‌های وظایف */
+function renderAssignments() {
+  const list = $("taskList");
+
+  const status = $("statusFilter").value;
+  const employeeFilter = $("employeeFilter").value;
+  const search = $("searchInput").value.trim().toLowerCase();
+
+  const employeeMap = new Map(
+    employees.map((employee) => [
+      String(employee.id),
+      employee.name
+    ])
+  );
+
+  const filtered = assignments.filter((task) => {
+    if (status === "done" && !task.done) return false;
+    if (status === "pending" && task.done) return false;
+
+    if (
+      employeeFilter !== "all" &&
+      String(task.employee_id) !== employeeFilter
+    ) {
+      return false;
     }
 
     if (
-        result.role === "employee" &&
-        result.profile &&
-        result.profile.id
+      search &&
+      !String(task.title || "").toLowerCase().includes(search)
     ) {
-        isManager = false;
-        employeeProfile = result.profile;
-        employeeId = result.profile.id;
-
-        $("backLink").href = "./employee-dashboard.html";
-        $("backLink").textContent = "بازگشت به پنل کارمند";
-
-        return;
+      return false;
     }
 
-    throw new Error("نقش کاربر معتبر نیست.");
-}
-
-// دریافت مجوزهای کارمند
-async function loadPermissions() {
-
-    if (isManager) return;
-
-    const { data, error } = await client
-        .from("pharmacy_employee_permissions")
-        .select(
-            "can_view, can_create, can_update, can_delete"
-        )
-        .eq("pharmacy_id", PHARMACY_ID)
-        .eq("employee_id", employeeId)
-        .eq("module", "tasks")
-        .maybeSingle();
-
-    if (error) throw error;
-
-    permissions = data || {
-        can_view: false,
-        can_create: false,
-        can_update: false,
-        can_delete: false
-    };
-}
-
-// دریافت وظایف از دیتابیس
-async function loadTasks() {
-
-    if (!can("view")) {
-        tasks = [];
-        renderTasks();
-        return;
-    }
-
-    const { data, error } = await client
-        .from("pharmacy_tasks")
-        .select("*")
-        .eq("pharmacy_id", PHARMACY_ID)
-        .order("created_at", { ascending: false });
-
-    if (error) throw error;
-
-    tasks = (data || []).map(normalizeTask);
-
-    renderTasks();
-}
-
-// انتقال وظایف قدیمی مرورگر به دیتابیس
-async function migrateOldTasks() {
-
-    const migrationKey =
-        `pharmacy_tasks_migrated_${PHARMACY_ID}`;
-
-    if (
-        localStorage.getItem(migrationKey) === "true"
-    ) {
-        return;
-    }
-
-    let oldTasks = [];
-
-    try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        oldTasks = saved ? JSON.parse(saved) : [];
-    } catch {
-        oldTasks = [];
-    }
-
-    if (!Array.isArray(oldTasks)) {
-        oldTasks = [];
-    }
-
-    const { data, error } = await client
-        .from("pharmacy_tasks")
-        .select("title")
-        .eq("pharmacy_id", PHARMACY_ID);
-
-    if (error) throw error;
-
-    const existingTitles = new Set(
-        (data || []).map(item => item.title)
-    );
-
-    const imported = oldTasks
-        .filter(task =>
-            task.title &&
-            !existingTitles.has(task.title)
-        )
-        .map(task => ({
-            pharmacy_id: PHARMACY_ID,
-            title: task.title,
-            description: task.description || "",
-            type: task.type || "یک‌بار",
-            priority: task.priority || "عادی",
-            due_date: task.date || today(),
-            person: task.person || "",
-            done: task.done === true
-        }));
-
-    if (imported.length > 0) {
-
-        const { error: insertError } = await client
-            .from("pharmacy_tasks")
-            .insert(imported);
-
-        if (insertError) throw insertError;
-    }
-
-    localStorage.setItem(migrationKey, "true");
-}
-
-// اضافه کردن وظایف پیش‌فرض
-async function addDefaultTasks() {
-
-    if (!isManager) return;
-
-    const { data, error } = await client
-        .from("pharmacy_tasks")
-        .select("title")
-        .eq("pharmacy_id", PHARMACY_ID);
-
-    if (error) throw error;
-
-    const existingTitles = new Set(
-        (data || []).map(item => item.title)
-    );
-
-    const newTasks = defaultTasks
-        .filter(item => !existingTitles.has(item[0]))
-        .map(item => ({
-            pharmacy_id: PHARMACY_ID,
-            title: item[0],
-            description: "وظیفه پیش‌فرض مدیریت داروخانه",
-            type: item[1],
-            priority: "عادی",
-            due_date: today(),
-            person: "",
-            done: false
-        }));
-
-    if (newTasks.length === 0) return;
-
-    const { error: insertError } = await client
-        .from("pharmacy_tasks")
-        .insert(newTasks);
-
-    if (insertError) throw insertError;
-}
-
-// ثبت وظیفه جدید
-async function createTask(task) {
-
-    const payload = {
-        pharmacy_id: PHARMACY_ID,
-        title: task.title,
-        description: task.description,
-        type: task.type,
-        priority: task.priority,
-        due_date: task.date || null,
-        person: task.person,
-        done: false
-    };
-
-    const { data, error } = await client
-        .from("pharmacy_tasks")
-        .insert(payload)
-        .select()
-        .single();
-
-    if (error) throw error;
-
-    return normalizeTask(data);
-}
-
-// ویرایش وظیفه
-async function updateTask(task) {
-
-    const payload = {
-        title: task.title,
-        description: task.description,
-        type: task.type,
-        priority: task.priority,
-        due_date: task.date || null,
-        person: task.person,
-        done: task.done
-    };
-
-    const { data, error } = await client
-        .from("pharmacy_tasks")
-        .update(payload)
-        .eq("id", task.id)
-        .eq("pharmacy_id", PHARMACY_ID)
-        .select()
-        .single();
-
-    if (error) throw error;
-
-    if (!data) {
-        throw new Error("وظیفه ویرایش نشد.");
-    }
-
-    return normalizeTask(data);
-}
-
-// حذف وظیفه
-async function removeTask(id) {
-
-    const { data, error } = await client
-        .from("pharmacy_tasks")
-        .delete()
-        .eq("id", id)
-        .eq("pharmacy_id", PHARMACY_ID)
-        .select();
-
-    if (error) throw error;
-
-    if (!data || data.length === 0) {
-        throw new Error("وظیفه حذف نشد یا اجازه حذف ندارید.");
-    }
-}
-
-function toPersianDate(date) {
-
-    if (!date) return "بدون تاریخ";
-
-    const parts = date.split("-").map(Number);
-
-    return new Intl.DateTimeFormat("fa-IR", {
-        dateStyle: "medium",
-        calendar: "persian"
-    }).format(
-        new Date(parts[0], parts[1] - 1, parts[2])
-    );
-}
-
-function updateSummary() {
-
-    $("total").textContent =
-        tasks.length.toLocaleString("fa-IR");
-
-    $("done").textContent =
-        tasks.filter(task => task.done)
-            .length.toLocaleString("fa-IR");
-
-    $("remaining").textContent =
-        tasks.filter(task => !task.done)
-            .length.toLocaleString("fa-IR");
-}
-
-// نمایش وظایف
-function renderTasks() {
-
-    if (!can("view")) {
-
-        taskList.innerHTML =
-            '<p class="empty">شما اجازه مشاهده وظایف را ندارید.</p>';
-
-        updateSummary();
-        return;
-    }
-
-    const status = filterStatus.value;
-    const type = filterType.value;
-    const searchTerm = taskSearch.value.trim().toLowerCase();
-
-    const filtered = tasks.filter(task => {
-
-        const statusMatch =
-            status === "all" ||
-            (status === "done" && task.done) ||
-            (status === "pending" && !task.done);
-
-        const typeMatch =
-            type === "all" || task.type === type;
-
-        const searchMatch =
-            (task.title || "").toLowerCase().includes(searchTerm) ||
-            (task.person || "").toLowerCase().includes(searchTerm);
-
-        return statusMatch && typeMatch && searchMatch;
-    });
-
-    taskList.innerHTML = "";
-
-    if (filtered.length === 0) {
-
-        taskList.innerHTML =
-            '<p class="empty">وظیفه‌ای برای نمایش وجود ندارد.</p>';
-
-        updateSummary();
-        return;
-    }
-
-    filtered.forEach(task => {
-
-        const overdue =
-            !task.done && task.date && task.date < today();
-
-        const card = document.createElement("div");
-
-        card.className =
-            "task-card" +
-            (overdue ? " overdue" : "") +
-            (task.done ? " completed" : "");
-
-        const heading = document.createElement("div");
-        heading.className = "task-heading";
-
-        const title = document.createElement("h3");
-        title.textContent = task.title;
-
-        const statusText = document.createElement("span");
-
-        statusText.textContent = task.done
-            ? "انجام‌شده"
-            : overdue ? "عقب‌افتاده" : "در انتظار";
-
-        heading.append(title, statusText);
-
-        const description = document.createElement("p");
-
-        description.textContent =
-            task.description || "بدون توضیحات";
-
-        const details = document.createElement("p");
-
-        details.textContent =
-            `دوره: ${task.type} | اولویت: ${task.priority} | تاریخ: ${toPersianDate(task.date)} | مسئول: ${task.person || "تعیین نشده"}`;
-
-        const actions = document.createElement("div");
-        actions.className = "task-actions";
-
-        if (can("update")) {
-
-            const doneButton = document.createElement("button");
-
-            doneButton.type = "button";
-            doneButton.textContent = task.done
-                ? "بازگرداندن"
-                : "انجام شد";
-
-            doneButton.addEventListener("click", async () => {
-
-                doneButton.disabled = true;
-
-                try {
-
-                    const saved = await updateTask({
-                        ...task,
-                        done: !task.done
-                    });
-
-                    tasks = tasks.map(item =>
-                        item.id === saved.id ? saved : item
-                    );
-
-                    renderTasks();
-
-                } catch (error) {
-
-                    doneButton.disabled = false;
-
-                    showError(
-                        error.message || "خطا در تغییر وضعیت وظیفه"
-                    );
-                }
-            });
-
-            actions.appendChild(doneButton);
-
-            const editButton = document.createElement("button");
-
-            editButton.type = "button";
-            editButton.textContent = "ویرایش";
-
-            editButton.addEventListener("click", () => {
-                editTask(task.id);
-            });
-
-            actions.appendChild(editButton);
+    return true;
+  });
+
+  const total = assignments.length;
+  const done = assignments.filter((task) => task.done).length;
+  const remaining = total - done;
+
+  $("totalCount").textContent = toPersianNumber(total);
+  $("doneCount").textContent = toPersianNumber(done);
+  $("remainingCount").textContent = toPersianNumber(remaining);
+
+  if (filtered.length === 0) {
+    list.innerHTML = `
+      <div class="empty">
+        هنوز وظیفه‌ای با این فیلتر پیدا نشده است.
+      </div>
+    `;
+    return;
+  }
+
+  list.innerHTML = filtered.map((task) => {
+    const employeeName =
+      employeeMap.get(String(task.employee_id)) ||
+      "کارمند حذف‌شده یا غیرفعال";
+
+    const dueDate = task.due_date
+      ? escapeHTML(task.due_date)
+      : "تعیین نشده";
+
+    const statusClass = task.done ? "done" : "";
+    const statusText = task.done ? "انجام‌شده" : "در انتظار انجام";
+
+    return `
+      <article class="task-card ${task.done ? "completed" : ""}">
+        <div class="task-head">
+          <div>
+            <div class="task-title">
+              ${escapeHTML(task.title)}
+            </div>
+
+            <div class="task-meta">
+              مسئول: ${escapeHTML(employeeName)}<br>
+              دسته‌بندی: ${escapeHTML(task.category || "بدون دسته‌بندی")}<br>
+              تکرار: ${escapeHTML(task.frequency)}<br>
+              اولویت: ${escapeHTML(task.priority)}<br>
+              مهلت: ${dueDate}
+            </div>
+          </div>
+
+          <span class="status ${statusClass}">
+            ${statusText}
+          </span>
+        </div>
+
+        ${
+          task.description
+            ? `<div class="task-description">
+                ${escapeHTML(task.description)}
+              </div>`
+            : ""
         }
 
-        if (can("delete")) {
+        <div class="task-actions">
+          <button
+            class="${task.done ? "secondary" : "primary"}"
+            data-action="toggle"
+            data-id="${Number(task.id)}"
+            data-done="${Boolean(task.done)}">
+            ${task.done ? "بازگرداندن به انجام‌نشده" : "ثبت انجام وظیفه"}
+          </button>
 
-            const deleteButton = document.createElement("button");
-
-            deleteButton.type = "button";
-            deleteButton.textContent = "حذف";
-
-            deleteButton.addEventListener("click", async () => {
-
-                if (
-                    !confirm("آیا از حذف این وظیفه مطمئن هستید؟")
-                ) {
-                    return;
-                }
-
-                deleteButton.disabled = true;
-
-                try {
-
-                    await removeTask(task.id);
-
-                    tasks = tasks.filter(item =>
-                        item.id !== task.id
-                    );
-
-                    renderTasks();
-
-                } catch (error) {
-
-                    deleteButton.disabled = false;
-
-                    showError(
-                        error.message || "خطا در حذف وظیفه"
-                    );
-                }
-            });
-
-            actions.appendChild(deleteButton);
-        }
-
-        card.append(
-            heading,
-            description,
-            details,
-            actions
-        );
-
-        taskList.appendChild(card);
-    });
-
-    updateSummary();
+          <button
+            class="danger"
+            data-action="delete"
+            data-id="${Number(task.id)}">
+            حذف وظیفه
+          </button>
+        </div>
+      </article>
+    `;
+  }).join("");
 }
 
-// ویرایش وظیفه
-async function editTask(id) {
+/* اتصال رویدادهای صفحه */
+function setupEvents() {
+  $("taskForm").addEventListener("submit", createAssignment);
 
-    if (!can("update")) {
-        showError("اجازه ویرایش ندارید.");
-        return;
+  $("templateSelect").addEventListener(
+    "change",
+    handleTemplateChange
+  );
+
+  $("statusFilter").addEventListener(
+    "change",
+    renderAssignments
+  );
+
+  $("employeeFilter").addEventListener(
+    "change",
+    renderAssignments
+  );
+
+  $("searchInput").addEventListener(
+    "input",
+    renderAssignments
+  );
+
+  $("taskList").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+
+    const id = Number(button.dataset.id);
+
+    if (!Number.isInteger(id) || id <= 0) return;
+
+    if (button.dataset.action === "toggle") {
+      toggleAssignment(
+        id,
+        button.dataset.done === "true"
+      );
     }
 
-    const task = tasks.find(item => item.id === id);
-
-    if (!task) return;
-
-    const newTitle = prompt("عنوان وظیفه:", task.title);
-
-    if (newTitle === null) return;
-
-    if (!newTitle.trim()) {
-        alert("عنوان وظیفه نمی‌تواند خالی باشد.");
-        return;
+    if (button.dataset.action === "delete") {
+      deleteAssignment(id);
     }
+  });
 
-    const newDescription = prompt(
-        "توضیحات وظیفه:",
-        task.description || ""
-    );
-
-    if (newDescription === null) return;
-
-    const newType = prompt(
-        "نوع وظیفه: روزانه، هفتگی، ماهانه، یک‌بار",
-        task.type
-    );
-
-    if (newType === null) return;
-
-    if (
-        !["روزانه", "هفتگی", "ماهانه", "یک‌بار"]
-            .includes(newType.trim())
-    ) {
-        alert("نوع وظیفه معتبر نیست.");
-        return;
-    }
-
-    const newPriority = prompt(
-        "اولویت: عادی، مهم، فوری",
-        task.priority
-    );
-
-    if (newPriority === null) return;
-
-    if (
-        !["عادی", "مهم", "فوری"]
-            .includes(newPriority.trim())
-    ) {
-        alert("اولویت معتبر نیست.");
-        return;
-    }
-
-    const newDate = prompt(
-        "تاریخ میلادی YYYY-MM-DD:",
-        task.date
-    );
-
-    if (newDate === null) return;
-
-    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-
-    if (!datePattern.test(newDate.trim())) {
-        alert("فرمت تاریخ صحیح نیست.");
-        return;
-    }
-
-    const parsedDate =
-        new Date(newDate.trim() + "T00:00:00");
-
-    if (
-        Number.isNaN(parsedDate.getTime()) ||
-        parsedDate.toISOString().slice(0, 10) !== newDate.trim()
-    ) {
-        alert("تاریخ واردشده معتبر نیست.");
-        return;
-    }
-
-    const newPerson = prompt(
-        "مسئول انجام:",
-        task.person || ""
-    );
-
-    if (newPerson === null) return;
-
-    const updated = {
-        ...task,
-        title: newTitle.trim(),
-        description: newDescription.trim(),
-        type: newType.trim(),
-        priority: newPriority.trim(),
-        date: newDate.trim(),
-        person: newPerson.trim()
-    };
-
-    try {
-
-        const saved = await updateTask(updated);
-
-        tasks = tasks.map(item =>
-            item.id === saved.id ? saved : item
-        );
-
-        renderTasks();
-
-        alert("وظیفه با موفقیت ویرایش شد.");
-
-    } catch (error) {
-
-        showError(
-            error.message || "خطا در ویرایش وظیفه"
-        );
-    }
+  $("resetFormBtn").addEventListener("click", () => {
+    setTimeout(() => {
+      clearMessage();
+    }, 0);
+  });
 }
 
-// ثبت وظیفه
-form.addEventListener("submit", async event => {
-
-    event.preventDefault();
-
-    if (!can("create")) {
-        showError("شما اجازه ثبت وظیفه ندارید.");
-        return;
-    }
-
-    const title = titleInput.value.trim();
-
-    if (!title) {
-        alert("لطفاً عنوان وظیفه را وارد کنید.");
-        return;
-    }
-
-    const task = {
-        title,
-        description: descriptionInput.value.trim(),
-        type: typeInput.value,
-        priority: priorityInput.value,
-        date: dateInput.value,
-        person: personInput.value.trim()
-    };
-
-    const submitButton =
-        form.querySelector('button[type="submit"]');
-
-    submitButton.disabled = true;
-
-    try {
-
-        const saved = await createTask(task);
-
-        tasks.unshift(saved);
-
-        form.reset();
-        dateInput.value = today();
-
-        renderTasks();
-
-        alert("وظیفه با موفقیت ثبت شد.");
-
-    } catch (error) {
-
-        showError(
-            error.message || "خطا در ثبت وظیفه"
-        );
-
-    } finally {
-
-        submitButton.disabled = false;
-    }
-});
-
-// فیلترها
-filterStatus.addEventListener("change", renderTasks);
-filterType.addEventListener("change", renderTasks);
-taskSearch.addEventListener("input", renderTasks);
-
-// شروع برنامه
-async function initializeTasks() {
-
-    try {
-
-        dateInput.value = today();
-
-        await resolveUserRole();
-
-        await loadPermissions();
-
-        if (!can("view")) {
-
-            formSection.style.display = "none";
-
-            renderTasks();
-
-            showError(
-                "مدیر هنوز اجازه مشاهده وظایف را برای شما فعال نکرده است."
-            );
-
-            return;
-        }
-
-        // فقط مدیر اطلاعات قبلی را منتقل و وظایف پیش‌فرض را اضافه می‌کند
-        if (isManager) {
-
-            await migrateOldTasks();
-
-            await addDefaultTasks();
-        }
-
-        // کنترل فرم ثبت وظیفه
-        if (!can("create")) {
-            formSection.style.display = "none";
-        }
-
-        await loadTasks();
-
-    } catch (error) {
-
-        console.error("Tasks initialization error:", error);
-
-        taskList.innerHTML =
-            '<p class="empty">بارگذاری وظایف با خطا مواجه شد.</p>';
-
-        showError(
-            error.message || "خطا در بارگذاری صفحه وظایف"
-        );
-    }
-}
-
-initializeTasks();
+document.addEventListener("DOMContentLoaded", initialize);
