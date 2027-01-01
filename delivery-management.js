@@ -1,3 +1,4 @@
+
 (() => {
 "use strict";
 
@@ -541,12 +542,13 @@ function renderMedicineStatus(item) {
 
 /* =====================================================
    نمایش هر دارو
-   مقدار پیش‌فرض = تعداد اولیه سفارش
+   مقدار پیش‌فرض = مانده سفارش
 ===================================================== */
 
 function renderMedicineItem(item) {
     const id = Number(item.id);
     const initialQuantity = toNumber(item.quantity);
+    const defaultQuantity = toNumber(item.remaining);
     const isConfirmed = pendingConfirmedItems.has(id);
 
     return `
@@ -557,15 +559,16 @@ function renderMedicineItem(item) {
         <div class="medicine-info">
             <span>تعداد اولیه سفارش: ${number(initialQuantity)}</span>
             <span>تحویل قبلی: ${number(item.total_delivered)}</span>
-            <span>مانده سفارش: ${number(item.remaining)}</span>
+            <span>مانده سفارش: ${number(defaultQuantity)}</span>
             <span>تاریخ انقضا: ${dateText(item.display_expiry_date)}</span>
         </div>
 
         <div class="medicine-default-quantity">
             تعداد پیش‌فرض دریافتی:
-            <strong>${number(initialQuantity)}</strong>
+            <strong>${number(defaultQuantity)}</strong>
             عدد
             <p class="muted">
+                مقدار پیش‌فرض برابر مانده سفارش است.
                 برای تغییر تعداد، دکمه مداد را بزن.
             </p>
         </div>
@@ -618,7 +621,7 @@ function renderMedicineItem(item) {
                         step="1"
                         inputmode="numeric"
                         data-received="${id}"
-                        value="${initialQuantity}">
+                        value="${defaultQuantity}">
                 </div>
 
                 <div class="field">
@@ -642,7 +645,7 @@ function renderMedicineItem(item) {
             </div>
 
             <div class="delivery-total" data-preview="${id}">
-                تعداد پیش‌فرض: ${number(initialQuantity)} عدد
+                مانده قابل تحویل: ${number(defaultQuantity)} عدد
             </div>
 
             <p class="muted">
@@ -856,8 +859,8 @@ function toggleMedicineConfirmation(itemId,button) {
 
 /* =====================================================
    دریافت مقدار برای ثبت
-   اگر مداد باز نشده باشد:
-   تعداد عادی = تعداد اولیه سفارش
+   بدون باز کردن مداد:
+   تعداد عادی = مانده سفارش
    اشانتیون = صفر
 ===================================================== */
 
@@ -866,9 +869,11 @@ function getDeliveryValues(card,item) {
     const editor = card.querySelector(`[data-editor="${id}"]`);
     const editorOpened = editor && !editor.classList.contains("hidden");
 
+    const remaining = toNumber(item.remaining);
+
     if (!editorOpened) {
         return {
-            received:toNumber(item.quantity),
+            received:remaining,
             offer:0,
             expiry:item.display_expiry_date || item.expiry_date || null
         };
@@ -879,7 +884,7 @@ function getDeliveryValues(card,item) {
     const expiryInput = card.querySelector(`[data-expiry="${id}"]`);
 
     return {
-        received:Number(normalInput?.value ?? item.quantity),
+        received:Number(normalInput?.value ?? remaining),
         offer:Number(offerInput?.value ?? 0),
         expiry:expiryInput?.value || null
     };
@@ -931,6 +936,7 @@ async function saveDelivery(orderId,button) {
         const received = values.received;
         const offer = values.offer;
         const total = received + offer;
+        const remaining = toNumber(item.remaining);
 
         if (
             !Number.isInteger(received) ||
@@ -942,13 +948,12 @@ async function saveDelivery(orderId,button) {
             return;
         }
 
-        if (total > toNumber(item.remaining)) {
+        if (total > remaining) {
             alert(
-                `تعداد دریافتی داروی «${item.medicine_name}» از مانده سفارش بیشتر است.\n` +
+                `مجموع تعداد دریافتی و اشانتیون داروی «${item.medicine_name}» از مانده سفارش بیشتر است.\n` +
                 `تعداد اولیه سفارش: ${number(item.quantity)}\n` +
                 `تحویل قبلی: ${number(item.total_delivered)}\n` +
-                `مانده مجاز: ${number(item.remaining)}\n\n` +
-                `برای اصلاح تعداد، مداد را بزن.`
+                `مانده مجاز: ${number(remaining)}`
             );
 
             return;
