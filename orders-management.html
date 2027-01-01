@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -51,15 +52,8 @@
             font-size: 14px;
         }
 
-        button {
-            font-family: inherit;
-            cursor: pointer;
-        }
-
-        button:disabled {
-            opacity: .6;
-            cursor: not-allowed;
-        }
+        button { font-family: inherit; cursor: pointer; }
+        button:disabled { opacity: .6; cursor: not-allowed; }
 
         .secondary-button {
             background: #eef1f5 !important;
@@ -161,14 +155,10 @@
         }
 
         .cart-grid .form-group,
-        .saved-item-grid .form-group {
-            margin-bottom: 8px;
-        }
+        .saved-item-grid .form-group { margin-bottom: 8px; }
 
         .cart-grid label,
-        .saved-item-grid label {
-            font-size: 11px;
-        }
+        .saved-item-grid label { font-size: 11px; }
 
         .remove-button {
             border: 1px solid #f0caca;
@@ -213,8 +203,7 @@
             color: #192944;
         }
 
-        .supplier-details button,
-        .item-save-button {
+        .supplier-details button {
             padding: 9px 14px;
             border: 0;
             border-radius: 8px;
@@ -259,9 +248,73 @@
             font-size: 13px;
         }
 
+        .saved-search-box {
+            background: #f8fafc;
+            border: 1px solid #e5e9ef;
+            border-radius: 10px;
+            padding: 13px;
+            margin: 12px 0 16px;
+        }
+
+        .saved-search-fields[hidden],
+        .item-edit-form[hidden] {
+            display: none !important;
+        }
+
+        .saved-search-fields {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .saved-search-status {
+            color: #65748b;
+            font-size: 12px;
+            margin: 8px 0 0;
+        }
+
+        .saved-item-summary {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px 16px;
+            margin-bottom: 10px;
+            color: #526176;
+            font-size: 12px;
+            line-height: 1.9;
+        }
+
+        .saved-item-summary strong { color: #192944; }
+
+        .item-edit-button,
+        .item-save-button,
+        .item-cancel-button {
+            border: 0;
+            border-radius: 8px;
+            padding: 9px 13px;
+            font-size: 12px;
+        }
+
+        .item-edit-button,
+        .item-cancel-button {
+            background: #eef1f5;
+            color: #192944;
+        }
+
         .item-save-button {
-            background: #192944;
-            margin-top: 5px;
+            background: #24744d;
+            color: white;
+        }
+
+        .item-edit-form {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #e5e9ef;
+        }
+
+        .item-edit-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
         }
 
         .modal {
@@ -285,10 +338,7 @@
             padding: 20px;
         }
 
-        .modal-actions {
-            display: flex;
-            gap: 9px;
-        }
+        .modal-actions { display: flex; gap: 9px; }
 
         .modal-actions button {
             flex: 1;
@@ -313,11 +363,16 @@
             .layout { grid-template-columns: 1fr; }
         }
 
+        @media (max-width: 520px) {
+            .supplier-area,
+            .saved-search-fields { grid-template-columns: 1fr; }
+
+            .saved-order-info { grid-template-columns: 1fr; }
+        }
+
         @media (max-width: 420px) {
-            .supplier-area { grid-template-columns: 1fr; }
             .cart-grid,
             .saved-item-grid { grid-template-columns: 1fr 1fr; }
-            .saved-order-info { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -329,7 +384,6 @@
         <h1>ثبت سفارش دارو</h1>
         <p>انتخاب داروهای کسری و ثبت سفارش از شرکت پخش</p>
     </div>
-
     <a href="dashboard.html" class="back">بازگشت به داشبورد</a>
 </header>
 
@@ -403,10 +457,8 @@
                 دارو را انتخاب کن یا به سمت سبد سفارش بکش.
             </p>
 
-            <input id="shortageSearch"
-                   class="search-input"
-                   type="search"
-                   placeholder="جست‌وجوی نام دارو...">
+            <input id="shortageSearch" class="search-input"
+                   type="search" placeholder="جست‌وجوی نام دارو...">
 
             <div id="shortageList">
                 <p class="empty">در حال دریافت کسری‌ها...</p>
@@ -435,8 +487,37 @@
     <section class="panel" style="margin-top:20px">
         <h2>📦 سفارش‌های ثبت‌شده</h2>
         <p class="section-description">
-            نام دارو، دوز و تعداد درخواستی هر سفارش را مشاهده و در همین صفحه ویرایش کن.
+            سفارش‌ها را بر اساس نام دارو، نام شرکت پخش یا هر دو جستجو کن.
+            برای ویرایش هر قلم، دکمه ویرایش همان دارو را بزن.
         </p>
+
+        <div class="saved-search-box">
+
+            <div class="form-group">
+                <label for="savedSearchMode">نوع جستجو</label>
+                <select id="savedSearchMode">
+                    <option value="medicine">فقط نام دارو</option>
+                    <option value="supplier">فقط نام شرکت</option>
+                    <option value="both">نام دارو و نام شرکت</option>
+                </select>
+            </div>
+
+            <div id="savedMedicineSearchBox" class="form-group">
+                <label for="savedMedicineSearch">نام دارو</label>
+                <input id="savedMedicineSearch" class="search-input"
+                       type="search" placeholder="نام دارو را وارد کن...">
+            </div>
+
+            <div id="savedSupplierSearchBox" class="form-group" hidden>
+                <label for="savedSupplierSearch">نام شرکت پخش</label>
+                <input id="savedSupplierSearch" class="search-input"
+                       type="search" placeholder="نام شرکت پخش را وارد کن...">
+            </div>
+
+            <p id="savedSearchStatus" class="saved-search-status">
+                نمایش آخرین سفارش‌ها
+            </p>
+        </div>
 
         <div id="savedOrders">
             <p class="empty">در حال دریافت سفارش‌ها...</p>
@@ -451,10 +532,8 @@
 
         <div class="form-group">
             <label for="newSupplierName">نام شرکت</label>
-            <input id="newSupplierName"
-                   type="text"
-                   maxlength="150"
-                   placeholder="نام شرکت پخش">
+            <input id="newSupplierName" type="text"
+                   maxlength="150" placeholder="نام شرکت پخش">
         </div>
 
         <div class="modal-actions">
@@ -470,7 +549,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://mohamadhassan02.github.io/dr.pharmacy/arianet-config.js?v=14"></script>
-<script src="https://mohamadhassan02.github.io/dr.pharmacy/orders-management.js?v=3"></script>
+<script src="https://mohamadhassan02.github.io/dr.pharmacy/orders-management.js?v=5"></script>
 
 </body>
 </html>
