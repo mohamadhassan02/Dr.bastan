@@ -1,12 +1,9 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>مدیریت کارکنان داروخانه</title>
-
     <link rel="stylesheet" href="./tasks.css">
 </head>
 
@@ -42,23 +39,12 @@
         <h2>➕ ثبت کارمند جدید</h2>
 
         <form id="employeeForm">
-
-            <label for="employeeName">
-                نام و نام خانوادگی
-            </label>
-
-            <input
-                id="employeeName"
-                type="text"
-                placeholder="نام کارمند"
-                required
-            >
+            <label for="employeeName">نام و نام خانوادگی</label>
+            <input id="employeeName" type="text" placeholder="نام کارمند" required>
 
             <div class="form-grid">
-
                 <div>
                     <label for="employeeRole">سمت</label>
-
                     <select id="employeeRole">
                         <option value="داروساز">داروساز</option>
                         <option value="تکنسین داروخانه">تکنسین داروخانه</option>
@@ -70,7 +56,6 @@
 
                 <div>
                     <label for="employeeShift">شیفت کاری</label>
-
                     <select id="employeeShift">
                         <option value="صبح">صبح</option>
                         <option value="عصر">عصر</option>
@@ -78,26 +63,16 @@
                         <option value="چرخشی">چرخشی</option>
                     </select>
                 </div>
-
             </div>
 
             <label for="employeePhone">شماره تماس</label>
+            <input id="employeePhone" type="tel" placeholder="شماره تماس کارمند">
 
-            <input
-                id="employeePhone"
-                type="tel"
-                placeholder="شماره تماس کارمند"
-            >
-
-            <button type="submit">
-                ثبت کارمند
-            </button>
-
+            <button type="submit">ثبت کارمند</button>
         </form>
     </section>
 
     <section class="panel">
-
         <h2>📋 فهرست کارکنان</h2>
 
         <input
@@ -109,25 +84,20 @@
         <div id="employeeList">
             <p class="empty">در حال بارگذاری اطلاعات...</p>
         </div>
-
     </section>
 
 </main>
 
-<!-- کتابخانه اتصال به Arianet -->
-<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<!-- کتابخانه Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-<!-- تنظیمات پروژه -->
-<script src="./arianet-config.js?v=2"></script>
-
-<!-- برنامه مدیریت کارکنان -->
-<script src="./employees.js?v=2"></script>
+<!-- تنظیمات اتصال -->
+<script src="./arianet-config.js?v=3"></script>
 
 <script>
-document.addEventListener("DOMContentLoaded", function () {
-
+(function () {
     if (!window.supabase) {
-        alert("کتابخانه اتصال به سرور بارگذاری نشده است.");
+        alert("کتابخانه اتصال بارگذاری نشده است. اینترنت یا دسترسی به CDN را بررسی کن.");
         return;
     }
 
@@ -136,13 +106,21 @@ document.addEventListener("DOMContentLoaded", function () {
         !window.ARIANET_CONFIG.url ||
         !window.ARIANET_CONFIG.anonKey
     ) {
-        alert("تنظیمات اتصال آریانت کامل نیست.");
+        alert("تنظیمات اتصال آریانِت کامل نیست. فایل arianet-config.js را بررسی کن.");
         return;
     }
 
-    console.log("تنظیمات اتصال Arianet بارگذاری شد.");
+    console.log("کتابخانه و تنظیمات اتصال با موفقیت بارگذاری شدند.");
 
-});
+    // اجرای برنامه مدیریت کارکنان پس از آماده شدن اتصال
+    const employeeScript = document.createElement("script");
+    employeeScript.src = "./employees.js?v=3";
+    employeeScript.onerror = function () {
+        alert("فایل employees.js بارگذاری نشد.");
+    };
+
+    document.body.appendChild(employeeScript);
+})();
 </script>
 
 </body>
