@@ -1,495 +1,203 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مدیریت تحویل سفارش | Dr.pharmacy</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مدیریت تحویل سفارش | Dr.pharmacy</title>
 
-    <style>
-        * { box-sizing: border-box; }
-
-        body {
-            margin: 0;
-            padding: 20px;
-            background: #f4f7f6;
-            color: #263b35;
-            font-family: Tahoma, Arial, sans-serif;
-        }
-
-        .container { max-width: 1150px; margin: auto; }
-        h1 { font-size: 25px; margin-bottom: 8px; }
-        h2 { font-size: 19px; }
-        h3 { font-size: 16px; }
-        .muted { color: #788780; font-size: 13px; }
-
-        .page-actions {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin: 12px 0;
-        }
-
-        .back-dashboard {
-            display: inline-block;
-            padding: 10px 15px;
-            border-radius: 8px;
-            background: #64766d;
-            color: white;
-            text-decoration: none;
-            font-size: 13px;
-        }
-
-        .status {
-            padding: 12px;
-            margin: 15px 0;
-            border-radius: 9px;
-            background: #eef5f1;
-            color: #24744d;
-            font-size: 13px;
-        }
-
-        .stats {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 13px;
-            margin: 22px 0;
-        }
-
-        .stat-card, .panel, .order-card, .delivery-form {
-            background: white;
-            border: 1px solid #e4ebe7;
-            border-radius: 13px;
-            padding: 17px;
-            box-shadow: 0 3px 12px #173d2d08;
-        }
-
-        .stat-card {
-            cursor: pointer;
-            transition: .2s;
-            border-bottom: 4px solid #dce8e1;
-            color: #263b35;
-            text-align: right;
-        }
-
-        .stat-card:hover { transform: translateY(-2px); }
-        .stat-card.active { border-color: #23845b; }
-
-        .stat-number {
-            display: block;
-            font-size: 28px;
-            font-weight: bold;
-            margin-top: 10px;
-        }
-
-        .stat-card small { color: #788780; }
-
-        .toolbar {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin: 15px 0;
-        }
-
-        .toolbar input, .toolbar select { flex: 1; }
-
-        input, select, textarea {
-            width: 100%;
-            padding: 11px;
-            border: 1px solid #dce5df;
-            border-radius: 8px;
-            background: white;
-            font: inherit;
-            font-size: 13px;
-            min-width: 0;
-        }
-
-        textarea { resize: vertical; }
-
-        button {
-            border: 0;
-            border-radius: 8px;
-            padding: 11px 15px;
-            background: #23845b;
-            color: white;
-            font: inherit;
-            font-size: 13px;
-            cursor: pointer;
-        }
-
-        button:hover { opacity: .9; }
-
-        button:disabled {
-            opacity: .55;
-            cursor: not-allowed;
-        }
-
-        .secondary { background: #64766d; }
-        .light-button { background: #edf4ef; color: #24744d; }
-        .danger { background: #b94c4c; }
-
-        .order-list { display: grid; gap: 13px; }
-
-        .order-heading {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-
-        .order-heading h3 { margin: 0; }
-
-        .order-meta {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin: 12px 0;
-            color: #718078;
-            font-size: 12px;
-        }
-
-        .tag {
-            display: inline-block;
-            border-radius: 20px;
-            padding: 5px 10px;
-            font-size: 11px;
-            background: #edf3ef;
-            color: #466454;
-        }
-
-        .tag.warning { background: #fff3d9; color: #986b12; }
-        .tag.success { background: #e1f5e9; color: #24744d; }
-
-        .order-details { margin-top: 15px; }
-        .order-details summary { cursor: pointer; font-size: 13px; }
-
-        .medicine-row {
-            border: 1px solid #e7ece9;
-            border-radius: 10px;
-            padding: 13px;
-            margin: 10px 0;
-        }
-
-        .medicine-row h4 { margin: 0 0 10px; }
-
-        .medicine-info {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            font-size: 12px;
-            color: #697970;
-        }
-
-        .delivery-inputs {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 10px;
-            margin-top: 12px;
-        }
-
-        .field label {
-            display: block;
-            font-size: 12px;
-            margin-bottom: 6px;
-        }
-
-        .field { min-width: 0; }
-        .delivery-form { margin-top: 15px; }
-
-        .history-item {
-            border-right: 3px solid #23845b;
-            padding: 10px 13px;
-            margin: 10px 0;
-            background: #f7faf8;
-            border-radius: 7px;
-            font-size: 12px;
-        }
-
-        .inventory-panel {
-            opacity: .65;
-            background: #f0f2f1;
-            border: 1px dashed #9ba9a1;
-        }
-
-        .inventory-panel button { background: #929c96; }
-
-        .empty {
-            text-align: center;
-            color: #87938d;
-            padding: 25px 10px;
-            font-size: 13px;
-        }
-
-        .hidden { display: none !important; }
-
-        .section-title {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .progress-track {
-            width: 100%;
-            height: 7px;
-            background: #e9efeb;
-            border-radius: 10px;
-            overflow: hidden;
-            margin-top: 10px;
-        }
-
-        .progress-fill {
-            height: 100%;
-            background: #23845b;
-            border-radius: 10px;
-            transition: width .2s;
-        }
-
-        .delivery-total {
-            margin-top: 10px;
-            padding: 9px;
-            border-radius: 7px;
-            background: #f1f7f3;
-            font-size: 12px;
-            color: #24744d;
-        }
-
-        .medicine-check-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin-top: 13px;
-            padding: 10px;
-            background: #f7faf8;
-            border-radius: 8px;
-        }
-
-        .medicine-check-info {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px;
-            font-size: 12px;
-        }
-
-        .medicine-check-status {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-weight: bold;
-            color: #986b12;
-        }
-
-        .medicine-check-status.complete { color: #23845b; }
-
-        .medicine-check-status .status-icon {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 23px;
-            height: 23px;
-            border-radius: 50%;
-            background: #fff0cf;
-            font-size: 15px;
-        }
-
-        .medicine-check-status.complete .status-icon {
-            background: #dff4e7;
-        }
-
-        .medicine-actions {
-            display: flex;
-            align-items: center;
-            gap: 7px;
-            flex-wrap: wrap;
-        }
-
-        .edit-medicine-btn,
-        .confirm-medicine-btn {
-            min-width: 42px;
-            padding: 8px 11px;
-            font-size: 15px;
-            line-height: 1.4;
-        }
-
-        .edit-medicine-btn {
-            background: #edf4ef;
-            color: #24744d;
-        }
-
-        .confirm-medicine-btn {
-            background: #23845b;
-            color: white;
-        }
-
-        .confirm-medicine-btn.confirmed {
-            background: #dff4e7;
-            color: #24744d;
-            border: 1px solid #a8d8b9;
-        }
-
-        .medicine-editor {
-            margin-top: 12px;
-            padding: 12px;
-            border: 1px dashed #cbdcd1;
-            border-radius: 9px;
-            background: #fbfdfb;
-        }
-
-        .medicine-editor-title {
-            margin: 0 0 10px;
-            font-size: 12px;
-            color: #52665b;
-        }
-
-        .confirm-delivery {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-top: 12px;
-            padding: 10px;
-            border-radius: 8px;
-            background: #f0f5f1;
-            font-size: 12px;
-            cursor: pointer;
-        }
-
-        .confirm-delivery input {
-            width: 18px;
-            height: 18px;
-            min-width: 18px;
-            margin: 0;
-            accent-color: #23845b;
-            cursor: pointer;
-        }
-
-        .confirm-delivery.confirmed {
-            background: #e1f5e9;
-            color: #24744d;
-        }
-
-        .delivery-total.invalid {
-            background: #fdeaea;
-            color: #b33a3a;
-        }
-
-        .delivery-total.valid {
-            background: #e1f5e9;
-            color: #24744d;
-        }
-
-        @media(max-width: 750px) {
-            body { padding: 12px; }
-            .stats { grid-template-columns: repeat(2, 1fr); }
-            .delivery-inputs { grid-template-columns: 1fr 1fr; }
-        }
-
-        @media(max-width: 420px) {
-            .delivery-inputs { grid-template-columns: 1fr; }
-            .stat-number { font-size: 23px; }
-        }
-    </style>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#f4f7f6;color:#263b35;font-family:Tahoma,Arial,sans-serif}
+.container{max-width:1150px;margin:auto}
+h1{font-size:25px;margin-bottom:8px}
+h2{font-size:19px}
+h3{font-size:16px}
+.muted{color:#788780;font-size:13px}
+.page-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}
+.back-dashboard{display:inline-block;padding:10px 15px;border-radius:8px;background:#64766d;color:white;text-decoration:none;font-size:13px}
+.status{padding:12px;margin:15px 0;border-radius:9px;background:#eef5f1;color:#24744d;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin:22px 0}
+.stat-card,.panel,.order-card,.delivery-form{background:white;border:1px solid #e4ebe7;border-radius:13px;padding:17px;box-shadow:0 3px 12px #173d2d08}
+.stat-card{cursor:pointer;transition:.2s;border-bottom:4px solid #dce8e1;color:#263b35;text-align:right}
+.stat-card:hover{transform:translateY(-2px)}
+.stat-card.active{border-color:#23845b}
+.stat-number{display:block;font-size:28px;font-weight:bold;margin-top:10px}
+.stat-card small{color:#788780}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:15px 0}
+.toolbar input,.toolbar select{flex:1}
+input,select,textarea{width:100%;padding:11px;border:1px solid #dce5df;border-radius:8px;background:white;font:inherit;font-size:13px;min-width:0}
+textarea{resize:vertical}
+button{border:0;border-radius:8px;padding:11px 15px;background:#23845b;color:white;font:inherit;font-size:13px;cursor:pointer}
+button:hover{opacity:.9}
+button:disabled{opacity:.55;cursor:not-allowed}
+.secondary{background:#64766d}
+.light-button{background:#edf4ef;color:#24744d}
+.danger{background:#b94c4c}
+.order-list{display:grid;gap:13px}
+.order-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.order-heading h3{margin:0}
+.order-meta{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0;color:#718078;font-size:12px}
+.tag{display:inline-block;border-radius:20px;padding:5px 10px;font-size:11px;background:#edf3ef;color:#466454}
+.tag.warning{background:#fff3d9;color:#986b12}
+.tag.success{background:#e1f5e9;color:#24744d}
+.tag.danger-tag{background:#fdeaea;color:#b33a3a}
+.order-details{margin-top:15px}
+.order-details summary{cursor:pointer;font-size:13px}
+.medicine-row{border:1px solid #e7ece9;border-radius:10px;padding:13px;margin:10px 0}
+.medicine-row h4{margin:0 0 10px}
+.medicine-info{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:#697970}
+.delivery-inputs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.field label{display:block;font-size:12px;margin-bottom:6px}
+.field{min-width:0}
+.delivery-form{margin-top:15px}
+.history-item{border-right:3px solid #23845b;padding:10px 13px;margin:10px 0;background:#f7faf8;border-radius:7px;font-size:12px}
+.inventory-panel{opacity:.65;background:#f0f2f1;border:1px dashed #9ba9a1}
+.inventory-panel button{background:#929c96}
+.empty{text-align:center;color:#87938d;padding:25px 10px;font-size:13px}
+.hidden{display:none!important}
+.section-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.progress-track{width:100%;height:7px;background:#e9efeb;border-radius:10px;overflow:hidden;margin-top:10px}
+.progress-fill{height:100%;background:#23845b;border-radius:10px;transition:width .2s}
+.delivery-total{margin-top:10px;padding:9px;border-radius:7px;background:#f1f7f3;font-size:12px;color:#24744d}
+.medicine-check-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:13px;padding:10px;background:#f7faf8;border-radius:8px}
+.medicine-check-info{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px}
+.medicine-check-status{display:inline-flex;align-items:center;gap:6px;font-weight:bold;color:#986b12}
+.medicine-check-status.complete{color:#23845b}
+.medicine-check-status .status-icon{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border-radius:50%;background:#fff0cf;font-size:15px}
+.medicine-check-status.complete .status-icon{background:#dff4e7}
+.medicine-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.edit-medicine-btn,.confirm-medicine-btn{min-width:42px;padding:8px 11px;font-size:15px;line-height:1.4}
+.edit-medicine-btn{background:#edf4ef;color:#24744d}
+.confirm-medicine-btn{background:#23845b;color:white}
+.confirm-medicine-btn.confirmed{background:#dff4e7;color:#24744d;border:1px solid #a8d8b9}
+.medicine-editor{margin-top:12px;padding:12px;border:1px dashed #cbdcd1;border-radius:9px;background:#fbfdfb}
+.medicine-editor-title{margin:0 0 10px;font-size:12px;color:#52665b}
+.confirm-delivery{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px;border-radius:8px;background:#f0f5f1;font-size:12px;cursor:pointer}
+.confirm-delivery input{width:18px;height:18px;min-width:18px;margin:0;accent-color:#23845b;cursor:pointer}
+.confirm-delivery.confirmed{background:#e1f5e9;color:#24744d}
+.delivery-total.invalid{background:#fdeaea;color:#b33a3a}
+.delivery-total.valid{background:#e1f5e9;color:#24744d}
+.invoice-card{border:1px solid #dfe9e2;border-radius:12px;padding:15px;margin:12px 0;background:#fff}
+.invoice-card.incomplete{border-right:4px solid #d7a23c}
+.invoice-card.complete{border-right:4px solid #23845b}
+.invoice-item{background:#f8faf8;border:1px solid #e8eee9;border-radius:9px;padding:12px;margin:9px 0}
+.invoice-edit-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:10px}
+.invoice-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.invoice-summary{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#64766d;margin:10px 0}
+.stat-mini-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0}
+.stat-mini{padding:13px;border-radius:9px;background:#f5f8f6;border:1px solid #e6ede8}
+.stat-mini strong{display:block;font-size:23px;margin-top:7px}
+.invoice-item-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:9px}
+.small-button{padding:8px 11px;font-size:12px}
+@media(max-width:750px){
+ body{padding:12px}
+ .stats{grid-template-columns:repeat(2,1fr)}
+ .delivery-inputs,.invoice-edit-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:420px){
+ .delivery-inputs,.invoice-edit-grid{grid-template-columns:1fr}
+ .stat-number{font-size:23px}
+}
+</style>
 </head>
 
 <body>
 <div class="container">
+<header>
+    <h1>📦 مدیریت تحویل سفارش</h1>
+    <p class="muted">ثبت، پیگیری و مدیریت دریافت دارو از شرکت‌های پخش</p>
+    <div class="page-actions">
+        <a href="dashboard.html" class="back-dashboard">← بازگشت به داشبورد</a>
+    </div>
+</header>
 
-    <header>
-        <h1>📦 مدیریت تحویل سفارش</h1>
-        <p class="muted">
-            ثبت، پیگیری و مدیریت دریافت دارو از شرکت‌های پخش
-        </p>
+<div id="connectionStatus" class="status">در حال اتصال به سامانه...</div>
 
-        <div class="page-actions">
-            <a href="dashboard.html" class="back-dashboard">
-                ← بازگشت به داشبورد
-            </a>
-        </div>
-    </header>
+<section class="stats">
+    <button type="button" class="stat-card active" data-filter="pending">
+        <small>در انتظار تحویل</small>
+        <span class="stat-number" id="pendingCount">۰</span>
+    </button>
+    <button type="button" class="stat-card" data-filter="delivered">
+        <small>تحویل کامل سفارش</small>
+        <span class="stat-number" id="deliveredCount">۰</span>
+    </button>
+    <button type="button" class="stat-card" data-filter="partial">
+        <small>تحویل ناقص سفارش</small>
+        <span class="stat-number" id="partialCount">۰</span>
+    </button>
+    <button type="button" class="stat-card" data-filter="today">
+        <small>فاکتورهای ثبت‌شده امروز</small>
+        <span class="stat-number" id="todayCount">۰</span>
+    </button>
+</section>
 
-    <div id="connectionStatus" class="status">
-        در حال اتصال به سامانه...
+<section class="panel">
+    <div class="section-title">
+        <h2>فاکتورهای دریافتی از شرکت‌های پخش</h2>
+        <button type="button" class="light-button" id="refreshBtn">↻ بروزرسانی</button>
     </div>
 
-    <section class="stats">
-        <button type="button" class="stat-card active" data-filter="pending">
-            <small>در انتظار تحویل</small>
-            <span class="stat-number" id="pendingCount">۰</span>
-        </button>
+    <div class="toolbar">
+        <input type="search" id="searchInput" placeholder="جستجو نام دارو یا شرکت پخش...">
+        <select id="statusFilter">
+            <option value="all">همه سفارش‌ها</option>
+            <option value="pending">در انتظار تحویل</option>
+            <option value="partial">تحویل ناقص</option>
+            <option value="delivered">تحویل کامل</option>
+        </select>
+    </div>
+    <p id="resultCount" class="muted"></p>
+    <div id="ordersList" class="order-list">
+        <p class="empty">در حال دریافت فاکتورها...</p>
+    </div>
+</section>
 
-        <button type="button" class="stat-card" data-filter="delivered">
-            <small>تحویل کامل</small>
-            <span class="stat-number" id="deliveredCount">۰</span>
-        </button>
+<section class="panel" style="margin-top:18px">
+    <div class="section-title">
+        <h2>🧾 فاکتورهای ثبت‌شده</h2>
+    </div>
 
-        <button type="button" class="stat-card" data-filter="partial">
-            <small>تحویل ناقص</small>
-            <span class="stat-number" id="partialCount">۰</span>
-        </button>
-
-        <button type="button" class="stat-card" data-filter="today">
-            <small>تحویل‌های امروز</small>
-            <span class="stat-number" id="todayCount">۰</span>
-        </button>
-    </section>
-
-    <section class="panel">
-        <div class="section-title">
-            <h2>فاکتورهای سفارش</h2>
-            <button type="button" class="light-button" id="refreshBtn">
-                ↻ بروزرسانی
-            </button>
+    <div class="stat-mini-grid">
+        <div class="stat-mini">
+            <span class="muted">فاکتورهای کامل</span>
+            <strong id="registeredCompleteCount">۰</strong>
         </div>
-
-        <div class="toolbar">
-            <input type="search" id="searchInput"
-                placeholder="جستجو نام دارو یا شرکت پخش...">
-
-            <select id="statusFilter">
-                <option value="all">همه فاکتورها</option>
-                <option value="pending">در انتظار تحویل</option>
-                <option value="partial">تحویل ناقص</option>
-                <option value="delivered">تحویل کامل</option>
-            </select>
+        <div class="stat-mini">
+            <span class="muted">فاکتورهای ناقص</span>
+            <strong id="registeredIncompleteCount">۰</strong>
         </div>
+    </div>
 
-        <p id="resultCount" class="muted"></p>
+    <div class="toolbar">
+        <input type="search" id="registeredSearchInput"
+               placeholder="جستجوی مستقل؛ نام دارو، شرکت پخش یا شماره فاکتور...">
+    </div>
+    <p id="registeredResultCount" class="muted"></p>
+    <div id="registeredInvoices">
+        <p class="empty">در حال دریافت فاکتورهای ثبت‌شده...</p>
+    </div>
+</section>
 
-        <div id="ordersList" class="order-list">
-            <p class="empty">در حال دریافت فاکتورها...</p>
-        </div>
-    </section>
+<section class="panel" style="margin-top:18px">
+    <h2>🕘 تاریخچه تحویل‌ها</h2>
+    <div id="deliveryHistory">
+        <p class="empty">در حال دریافت تاریخچه...</p>
+    </div>
+</section>
 
-    <section class="panel" style="margin-top:18px">
-        <h2>🕘 تاریخچه تحویل‌ها</h2>
-        <div id="deliveryHistory">
-            <p class="empty">در حال دریافت تاریخچه...</p>
-        </div>
-    </section>
-
-    <section class="panel inventory-panel" style="margin-top:18px">
-        <div class="section-title">
-            <h2>🏬 مدیریت موجودی انبار</h2>
-            <span class="tag warning">غیرفعال تا راه‌اندازی دیتابیس انبار</span>
-        </div>
-
-        <p class="muted">
-            پس از آماده‌شدن دیتابیس انبار، تعداد داروهای تحویل‌شده
-            می‌تواند به موجودی انبار اضافه شود.
-        </p>
-
-        <button type="button" disabled>ثبت در موجودی انبار</button>
-    </section>
-
+<section class="panel inventory-panel" style="margin-top:18px">
+    <div class="section-title">
+        <h2>🏬 مدیریت موجودی انبار</h2>
+        <span class="tag warning">غیرفعال تا راه‌اندازی دیتابیس انبار</span>
+    </div>
+    <p class="muted">پس از آماده‌شدن دیتابیس انبار، تعداد داروهای تحویل‌شده می‌تواند به موجودی اضافه شود.</p>
+    <button type="button" disabled>ثبت در موجودی انبار</button>
+</section>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://mohamadhassan02.github.io/dr.pharmacy/arianet-config.js?v=14"></script>
-<script src="https://mohamadhassan02.github.io/dr.pharmacy/delivery-management.js?v=5"></script>
-
+<script src="https://mohamadhassan02.github.io/dr.pharmacy/delivery-management.js?v=6"></script>
 </body>
 </html>
