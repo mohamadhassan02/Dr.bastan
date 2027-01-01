@@ -4,8 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#087e8b">
     <title>پنل کارمند داروخانه</title>
 
+    <script src="./arianet-config.js?v=4"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <style>
@@ -230,20 +232,12 @@
 
     </div>
 
-    <div class="footer">سامانه مدیریت داروخانه</div>
+    <div class="footer">سامانه مدیریت داروخانه Dr.pharmacy</div>
 
 </div>
 
 <script>
 "use strict";
-
-// تنظیمات اتصال پروژه
-const PROJECT_URL =
-    "https://a4igcvsgy0i47oxreurz.baas.arianet.app";
-
-// کلید عمومی anon پروژه
-const ANON_KEY =
-    "eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfNDNiNTI3ZjRiZjg2NzdjYSJ9.eyJleHAiOjIxMTM1NzI4MTAsImlhdCI6MTc5ODIxMjgxMCwiaXNzIjoiaHR0cHM6Ly9hNGlnY3ZzZ3kwaTQ3b3hyZXVyei5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJhNGlnY3ZzZ3kwaTQ3b3hyZXVyeSIsInJvbGUiOiJhbm9uIn0.-JX0x8UHOWW1p8dYEO2QNic7a55Ur1c_ij5ZWhy4_ePIRSZMw5uG_xaljO40gb_ZTe1YabR9JaYJkzKUlP1VBw";
 
 let supabaseClient = null;
 let employeeProfile = null;
@@ -269,6 +263,14 @@ function hideLoading() {
 
 async function initialize() {
     try {
+        const config = window.ARIANET_CONFIG;
+
+        if (!config || !config.url || !config.anonKey) {
+            throw new Error(
+                "تنظیمات اتصال آریانِت کامل نیست. فایل arianet-config.js را بررسی کنید."
+            );
+        }
+
         if (!window.supabase) {
             throw new Error(
                 "کتابخانه اتصال به سرور بارگذاری نشده است."
@@ -276,17 +278,22 @@ async function initialize() {
         }
 
         supabaseClient = window.supabase.createClient(
-            PROJECT_URL,
-            ANON_KEY
+            config.url,
+            config.anonKey,
+            {
+                auth: {
+                    persistSession: true,
+                    autoRefreshToken: true,
+                    detectSessionInUrl: true
+                }
+            }
         );
 
         await loadProfile();
 
     } catch (error) {
         hideLoading();
-        showMessage(
-            error.message || "خطا در اتصال به سرور"
-        );
+        showMessage(error.message || "خطا در اتصال به سرور");
     }
 }
 
@@ -308,7 +315,6 @@ async function loadProfile() {
 
     const userId = session.user.id;
 
-    // بررسی عضویت مدیر
     const {
         data: manager,
         error: managerError
@@ -321,8 +327,7 @@ async function loadProfile() {
 
     if (managerError) {
         throw new Error(
-            "خطا در بررسی حساب کاربری: " +
-            managerError.message
+            "خطا در بررسی حساب مدیر: " + managerError.message
         );
     }
 
@@ -331,7 +336,6 @@ async function loadProfile() {
         return;
     }
 
-    // دریافت پروفایل کارمند
     const {
         data: employee,
         error: employeeError
