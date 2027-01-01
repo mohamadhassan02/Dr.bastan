@@ -3,8 +3,6 @@
 
 const $ = id => document.getElementById(id);
 const CONFIG = window.ARIANET_CONFIG;
-
-// بخش انبار عمداً غیرفعال است.
 const INVENTORY_ENABLED = false;
 
 let db;
@@ -13,9 +11,13 @@ let currentUser;
 
 let orders = [];
 let deliveryHistory = [];
+let registeredInvoices = [];
+
 let activeFilter = "pending";
 let savingOrders = new Set();
 let confirmingItems = new Set();
+let editingInvoices = new Set();
+let deletingInvoices = new Set();
 
 function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -28,8 +30,8 @@ function escapeHTML(value) {
 }
 
 function toNumber(value) {
-    const result = Number(value ?? 0);
-    return Number.isFinite(result) ? result : 0;
+    const n = Number(value ?? 0);
+    return Number.isFinite(n) ? n : 0;
 }
 
 function number(value) {
@@ -38,22 +40,14 @@ function number(value) {
 
 function dateText(value) {
     if (!value) return "ثبت نشده";
-
     const d = new Date(value);
-
-    return Number.isNaN(d.getTime())
-        ? "ثبت نشده"
-        : d.toLocaleDateString("fa-IR");
+    return Number.isNaN(d.getTime()) ? "ثبت نشده" : d.toLocaleDateString("fa-IR");
 }
 
 function dateTimeText(value) {
     if (!value) return "—";
-
     const d = new Date(value);
-
-    return Number.isNaN(d.getTime())
-        ? "—"
-        : d.toLocaleString("fa-IR");
+    return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("fa-IR");
 }
 
 function normalize(value) {
@@ -61,31 +55,46 @@ function normalize(value) {
         .trim()
         .toLowerCase()
         .replace(/ي/g, "ی")
-        .replace(/ك/g, "ک");
+        .replace(/ك/g, "ک")
+        .replace(/\s+/g, " ");
 }
 
 function showMessage(message, error = false) {
     const el = $("connectionStatus");
-
     el.textContent = message;
     el.style.background = error ? "#fdeaea" : "#eef5f1";
     el.style.color = error ? "#b33a3a" : "#24744d";
 }
 
-function getTodayOrderIds() {
-    const today = new Date().toDateString();
+function todayString() {
+    return new Date().toDateString();
+}
 
+function getTodayOrderIds() {
     return new Set(
         deliveryHistory
-            .filter(item =>
-                item.delivered_at &&
-                new Date(item.delivered_at).toDateString() === today
+            .filter(row =>
+                row.delivered_at &&
+                new Date(row.delivered_at).toDateString() === todayString()
             )
-            .map(item => Number(item.purchase_order_id))
+            .map(row => Number(row.purchase_order_id))
     );
 }
 
-// پیدا کردن داروخانه کاربر
+function getOrderById(orderId) {
+    return orders.find(o => Number(o.id) === Number(orderId));
+}
+
+function getRegisteredInvoiceById(invoiceId) {
+    return registeredInvoices.find(
+        invoice => Number(invoice.id) === Number(invoiceId)
+    );
+}
+
+/* -------------------------------------------------------
+   اتصال و شناسایی داروخانه
+------------------------------------------------------- */
+
 async function findPharmacy() {
     const member = await db
         .from("pharmacy_members")
@@ -115,7 +124,10 @@ async function findPharmacy() {
     throw new Error("داروخانه‌ای برای حساب کاربری پیدا نشد.");
 }
 
-// دریافت سفارش‌ها و اقلام و محاسبه مجموع تحویل
+/* -------------------------------------------------------
+   بارگذاری سفارش‌ها و محاسبه مجموع تحویل‌ها
+------------------------------------------------------- */
+
 async function loadOrders() {
     const result = await db
         .from("pharmacy_purchase_orders")
@@ -126,7 +138,7 @@ async function loadOrders() {
 
     if (result.error) throw result.error;
 
-    const loaded = [];
+    const loadedOrders = [];
 
     for (const order of (result.data || [])) {
         const itemsResult = await db
@@ -145,9 +157,7 @@ async function loadOrders() {
         if (itemIds.length) {
             const historyResult = await db
                 .from("pharmacy_delivery_items")
-                .select(
-                    "order_item_id, received_quantity, offer_received_quantity, expiry_date, created_at"
-                )
+                .select("order_item_id,received_quantity,offer_received_quantity,expiry_date,created_at")
                 .eq("pharmacy_id", pharmacyId)
                 .in("order_item_id", itemIds);
 
@@ -166,9 +176,7 @@ async function loadOrders() {
                 }
 
                 totals[key].received += toNumber(row.received_quantity);
-                totals[key].offer += toNumber(
-                    row.offer_received_quantity
-                );
+                totals[key].offer += toNumber(row.offer_received_quantity);
 
                 if (row.expiry_date) {
                     const timestamp = row.created_at
@@ -199,7 +207,6 @@ async function loadOrders() {
 
             return {
                 ...item,
-                is_confirmed: item.is_confirmed === true,
                 received_total: total.received,
                 offer_total: total.offer,
                 total_delivered: receivedTotal,
@@ -221,13 +228,11 @@ async function loadOrders() {
             item.total_delivered > 0 && item.remaining > 0
         );
 
-        let deliveryStatus = "pending";
-
-        if (allDelivered) {
-            deliveryStatus = "delivered";
-        } else if (hasPartial) {
-            deliveryStatus = "partial";
-        }
+        const deliveryStatus = allDelivered
+            ? "delivered"
+            : hasPartial
+                ? "partial"
+                : "pending";
 
         const totalOrdered = calculatedItems.reduce(
             (sum, item) => sum + toNumber(item.quantity), 0
@@ -238,12 +243,10 @@ async function loadOrders() {
         );
 
         const progress = totalOrdered > 0
-            ? Math.min(100, Math.round(
-                totalDelivered / totalOrdered * 100
-            ))
+            ? Math.min(100, Math.round(totalDelivered / totalOrdered * 100))
             : 0;
 
-        loaded.push({
+        loadedOrders.push({
             ...order,
             items: calculatedItems,
             delivery_status: deliveryStatus,
@@ -253,13 +256,76 @@ async function loadOrders() {
         });
     }
 
-    orders = loaded;
-
+    orders = loadedOrders;
     renderStats();
     renderOrders();
 }
 
-// دریافت تاریخچه تحویل‌ها
+/* -------------------------------------------------------
+   بارگذاری فاکتورهای ثبت‌شده
+------------------------------------------------------- */
+
+async function loadRegisteredInvoices() {
+    const result = await db
+        .from("pharmacy_deliveries")
+        .select("*")
+        .eq("pharmacy_id", pharmacyId)
+        .eq("is_finalized", true)
+        .order("delivered_at", { ascending: false })
+        .limit(200);
+
+    if (result.error) throw result.error;
+
+    const invoices = [];
+
+    for (const header of (result.data || [])) {
+        const itemsResult = await db
+            .from("pharmacy_delivery_items")
+            .select("*")
+            .eq("delivery_id", header.id)
+            .eq("pharmacy_id", pharmacyId)
+            .order("id", { ascending: true });
+
+        if (itemsResult.error) throw itemsResult.error;
+
+        const order = getOrderById(header.purchase_order_id);
+        const invoiceItems = itemsResult.data || [];
+
+        const itemComplete = invoiceItems.length > 0 &&
+            invoiceItems.every(item =>
+                toNumber(item.received_quantity) +
+                toNumber(item.offer_received_quantity) >=
+                toNumber(item.ordered_quantity)
+            );
+
+        const normalTotal = invoiceItems.reduce(
+            (sum, item) => sum + toNumber(item.received_quantity), 0
+        );
+
+        const offerTotal = invoiceItems.reduce(
+            (sum, item) => sum + toNumber(item.offer_received_quantity), 0
+        );
+
+        invoices.push({
+            ...header,
+            items: invoiceItems,
+            supplier_name: order?.supplier_name || "شرکت پخش",
+            order,
+            normal_total: normalTotal,
+            offer_total: offerTotal,
+            received_total: normalTotal + offerTotal,
+            invoice_complete: itemComplete
+        });
+    }
+
+    registeredInvoices = invoices;
+    renderRegisteredInvoices();
+}
+
+/* -------------------------------------------------------
+   تاریخچه
+------------------------------------------------------- */
+
 async function loadHistory() {
     const result = await db
         .from("pharmacy_deliveries")
@@ -281,9 +347,7 @@ async function loadHistory() {
 
         if (itemsResult.error) throw itemsResult.error;
 
-        const order = orders.find(item =>
-            Number(item.id) === Number(delivery.purchase_order_id)
-        );
+        const order = getOrderById(delivery.purchase_order_id);
 
         rows.push({
             ...delivery,
@@ -293,36 +357,28 @@ async function loadHistory() {
     }
 
     deliveryHistory = rows;
-
     renderHistory();
     renderStats();
 }
 
-// کارت‌های آماری
+/* -------------------------------------------------------
+   آمار
+------------------------------------------------------- */
+
 function renderStats() {
-    const pending = orders.filter(order =>
-        order.delivery_status === "pending"
-    ).length;
+    const pending = orders.filter(o => o.delivery_status === "pending").length;
+    const delivered = orders.filter(o => o.delivery_status === "delivered").length;
+    const partial = orders.filter(o => o.delivery_status === "partial").length;
 
-    const delivered = orders.filter(order =>
-        order.delivery_status === "delivered"
-    ).length;
-
-    const partial = orders.filter(order =>
-        order.delivery_status === "partial"
-    ).length;
-
-    const today = new Date().toDateString();
-
-    const todayCount = deliveryHistory.filter(item =>
-        item.delivered_at &&
-        new Date(item.delivered_at).toDateString() === today
+    const today = deliveryHistory.filter(row =>
+        row.delivered_at &&
+        new Date(row.delivered_at).toDateString() === todayString()
     ).length;
 
     $("pendingCount").textContent = number(pending);
     $("deliveredCount").textContent = number(delivered);
     $("partialCount").textContent = number(partial);
-    $("todayCount").textContent = number(todayCount);
+    $("todayCount").textContent = number(today);
 
     document.querySelectorAll("[data-filter]").forEach(button => {
         button.classList.toggle(
@@ -330,659 +386,312 @@ function renderStats() {
             button.dataset.filter === activeFilter
         );
     });
+
+    const completeInvoices = registeredInvoices.filter(
+        invoice => invoice.invoice_complete
+    ).length;
+
+    $("registeredCompleteCount").textContent = number(completeInvoices);
+    $("registeredIncompleteCount").textContent =
+        number(registeredInvoices.length - completeInvoices);
 }
 
-// فیلتر فاکتورها
+/* -------------------------------------------------------
+   فیلتر سفارش‌ها
+------------------------------------------------------- */
+
 function getFilteredOrders() {
     const search = normalize($("searchInput").value);
     const status = $("statusFilter").value;
-    const todayOrderIds = getTodayOrderIds();
+    const todayIds = getTodayOrderIds();
 
     return orders.filter(order => {
         const statusMatch =
-            status === "all" ||
-            order.delivery_status === status;
+            status === "all" || order.delivery_status === status;
 
         let filterMatch = true;
 
         if (activeFilter === "today") {
-            filterMatch = todayOrderIds.has(Number(order.id));
+            filterMatch = todayIds.has(Number(order.id));
         } else if (activeFilter !== "all") {
             filterMatch = order.delivery_status === activeFilter;
         }
 
-        const text = normalize(
+        const searchable = normalize(
             (order.supplier_name || "") + " " +
             order.items.map(item => item.medicine_name).join(" ")
         );
 
-        return statusMatch &&
-            filterMatch &&
-            text.includes(search);
+        return statusMatch && filterMatch && searchable.includes(search);
     });
 }
 
-// ساخت وضعیت هر قلم
+/* -------------------------------------------------------
+   نمایش وضعیت اقلام سفارش
+------------------------------------------------------- */
+
 function renderMedicineStatus(item) {
-    const ordered = toNumber(item.quantity);
+    const remaining = toNumber(item.remaining);
     const received = toNumber(item.total_delivered);
-    const remaining = Math.max(0, ordered - received);
 
     if (remaining === 0) {
-        return `
-            <span class="medicine-check-status complete"
-                data-item-status="${Number(item.id)}">
-                <span class="status-icon">✓</span>
-                تحویل کامل
-            </span>
-        `;
+        return `<span class="medicine-check-status complete">
+            <span class="status-icon">✓</span>تحویل کامل
+        </span>`;
     }
 
     if (received > 0) {
-        return `
-            <span class="medicine-check-status"
-                data-item-status="${Number(item.id)}">
-                <span class="status-icon">◷</span>
-                تحویل ناقص؛ مانده ${number(remaining)} عدد
-            </span>
-        `;
+        return `<span class="medicine-check-status">
+            <span class="status-icon">◷</span>
+            تحویل ناقص؛ مانده ${number(remaining)} عدد
+        </span>`;
     }
 
-    return `
-        <span class="medicine-check-status"
-            data-item-status="${Number(item.id)}">
-            <span class="status-icon">◷</span>
-            در انتظار تحویل؛ ${number(remaining)} عدد
-        </span>
-    `;
+    return `<span class="medicine-check-status">
+        <span class="status-icon">◷</span>
+        در انتظار تحویل؛ ${number(remaining)} عدد
+    </span>`;
 }
 
-// نمایش اقلام فاکتور
 function renderMedicineItem(item) {
-    const itemId = Number(item.id);
-    const ordered = toNumber(item.quantity);
-    const remaining = Math.max(
-        0,
-        ordered - toNumber(item.total_delivered)
-    );
-
-    const isComplete = remaining === 0;
-    const isConfirmed = item.is_confirmed === true;
-    const isConfirming = confirmingItems.has(itemId);
+    const id = Number(item.id);
+    const remaining = toNumber(item.remaining);
+    const complete = remaining === 0;
+    const busy = confirmingItems.has(id);
 
     return `
-        <div class="medicine-row"
-            data-delivery-item="${itemId}">
+    <div class="medicine-row" data-delivery-item="${id}">
+        <h4>${escapeHTML(item.medicine_name)}</h4>
 
-            <h4>${escapeHTML(item.medicine_name)}</h4>
+        <div class="medicine-info">
+            <span>تعداد درخواستی: ${number(item.quantity)}</span>
+            <span>تحویل قبلی: ${number(item.total_delivered)}</span>
+            <span>تاریخ انقضا: ${dateText(item.display_expiry_date)}</span>
+        </div>
 
-            <div class="medicine-info">
-                <span>تعداد درخواستی: ${number(ordered)}</span>
-                <span>
-                    تاریخ انقضا:
-                    ${dateText(item.display_expiry_date)}
+        <div class="medicine-check-row">
+            <div class="medicine-check-info">
+                ${renderMedicineStatus(item)}
+            </div>
+
+            <div class="medicine-actions">
+                ${!complete ? `
+                    <button type="button" class="edit-medicine-btn"
+                        data-toggle-editor="${id}" title="ویرایش مقدار تحویل">✎</button>
+                ` : ""}
+
+                <span class="tag">
+                    ${complete ? "بدون مانده" : "مانده " + number(remaining)}
                 </span>
             </div>
+        </div>
 
-            <div class="medicine-check-row">
-                <div class="medicine-check-info">
-                    ${renderMedicineStatus(item)}
+        ${!complete ? `
+        <div class="medicine-editor hidden" data-editor="${id}">
+            <p class="medicine-editor-title">مقدار دریافتی این فاکتور</p>
 
-                    ${isConfirmed ? `
-                        <span class="tag success">
-                            ✓ دارو تأیید شده
-                        </span>
-                    ` : `
-                        <span class="tag warning">
-                            تأیید نشده
-                        </span>
-                    `}
+            <div class="delivery-inputs">
+                <div class="field">
+                    <label>تعداد تحویل عادی</label>
+                    <input type="number" min="0" max="${remaining}" step="1"
+                        data-received="${id}" value="0">
                 </div>
 
-                <div class="medicine-actions">
-                    ${!isComplete ? `
-                        <button type="button"
-                            class="edit-medicine-btn"
-                            data-toggle-editor="${itemId}"
-                            aria-label="ویرایش مقدار تحویل"
-                            title="ویرایش مقدار تحویل">
-                            ✎
-                        </button>
-                    ` : ""}
+                <div class="field">
+                    <label>تعداد اشانتیون</label>
+                    <input type="number" min="0" max="${remaining}" step="1"
+                        data-offer="${id}" value="0">
+                </div>
 
-                    <button type="button"
-                        class="confirm-medicine-btn ${isConfirmed ? "confirmed" : ""}"
-                        data-confirm-item="${itemId}"
-                        ${isConfirming ? "disabled" : ""}
-                        title="${isConfirmed ? "لغو تأیید دارو" : "تأیید دارو"}">
-                        ${isConfirming
-                            ? "..."
-                            : isConfirmed
-                                ? "✓ تأیید شد"
-                                : "✓ تأیید"}
-                    </button>
+                <div class="field">
+                    <label>تاریخ انقضای محموله</label>
+                    <input type="date" data-expiry="${id}">
                 </div>
             </div>
 
-            ${!isComplete ? `
-                <div class="medicine-editor hidden"
-                    data-editor="${itemId}">
+            <div class="delivery-total" data-preview="${id}">
+                مجموع این مرحله: ۰ عدد | مانده فعلی: ${number(remaining)} عدد
+            </div>
 
-                    <p class="medicine-editor-title">
-                        ثبت مقدار دریافتی در این مرحله
-                    </p>
-
-                    <div class="delivery-inputs">
-                        <div class="field">
-                            <label>تعداد تحویل عادی</label>
-                            <input type="number"
-                                min="0"
-                                max="${remaining}"
-                                step="1"
-                                inputmode="numeric"
-                                data-received="${itemId}"
-                                value="0">
-                        </div>
-
-                        <div class="field">
-                            <label>تعداد اشانتیون</label>
-                            <input type="number"
-                                min="0"
-                                max="${remaining}"
-                                step="1"
-                                inputmode="numeric"
-                                data-offer="${itemId}"
-                                value="0">
-                        </div>
-
-                        <div class="field">
-                            <label>تاریخ انقضای محموله دریافتی</label>
-                            <input type="date"
-                                data-expiry="${itemId}">
-                        </div>
-                    </div>
-
-                    <div class="delivery-total"
-                        data-preview="${itemId}">
-                        مجموع این مرحله: ۰ عدد
-                        | حداکثر مجاز: ${number(remaining)} عدد
-                    </div>
-
-                    <label class="confirm-delivery"
-                        data-confirm-label="${itemId}">
-                        <input type="checkbox"
-                            data-confirm="${itemId}">
-                        <span>
-                            مقدار واقعی دریافتی این قلم را بررسی و تأیید می‌کنم.
-                        </span>
-                    </label>
-                </div>
-            ` : `
-                <p class="tag success" style="margin-top:12px">
-                    این قلم به‌طور کامل تحویل شده است.
-                </p>
-            `}
-
+            <label class="confirm-delivery" data-confirm-label="${id}">
+                <input type="checkbox" data-confirm="${id}">
+                <span>مقدار دریافتی یا کسری این قلم را بررسی و تأیید می‌کنم.</span>
+            </label>
         </div>
-    `;
+        ` : `<p class="tag success" style="margin-top:12px">این قلم قبلاً کامل تحویل شده است.</p>`}
+    </div>`;
 }
 
-// نمایش فاکتورها
+/* -------------------------------------------------------
+   نمایش سفارش‌ها
+------------------------------------------------------- */
+
 function renderOrders() {
     const list = $("ordersList");
     const filtered = getFilteredOrders();
 
-    $("resultCount").textContent =
-        number(filtered.length) + " فاکتور";
+    $("resultCount").textContent = number(filtered.length) + " فاکتور";
 
     if (!filtered.length) {
-        list.innerHTML =
-            '<p class="empty">فاکتوری با این مشخصات پیدا نشد.</p>';
+        list.innerHTML = '<p class="empty">فاکتوری با این مشخصات پیدا نشد.</p>';
         return;
     }
 
     list.innerHTML = filtered.map(order => {
         const badge = order.delivery_status === "delivered"
-            ? '<span class="tag success">تحویل کامل</span>'
+            ? '<span class="tag success">تحویل کامل سفارش</span>'
             : order.delivery_status === "partial"
-                ? '<span class="tag warning">تحویل ناقص</span>'
+                ? '<span class="tag warning">تحویل ناقص سفارش</span>'
                 : '<span class="tag">در انتظار تحویل</span>';
 
         return `
-            <article class="order-card"
-                data-order-id="${Number(order.id)}">
+        <article class="order-card" data-order-id="${Number(order.id)}">
+            <div class="order-heading">
+                <h3>فاکتور سفارش شماره ${number(order.id)}</h3>
+                ${badge}
+            </div>
 
-                <div class="order-heading">
-                    <h3>فاکتور شماره ${number(order.id)}</h3>
-                    ${badge}
+            <p><strong>شرکت پخش:</strong> ${escapeHTML(order.supplier_name || "—")}</p>
+
+            <div class="order-meta">
+                <span>تاریخ سفارش: ${dateText(order.created_at)}</span>
+                <span>تعداد اقلام: ${number(order.items.length)}</span>
+                <span>درصد تحویل: ${number(order.delivery_progress)}٪</span>
+            </div>
+
+            <div class="progress-track">
+                <div class="progress-fill" style="width:${order.delivery_progress}%"></div>
+            </div>
+
+            <p class="muted">
+                مجموع سفارش: ${number(order.total_ordered)}
+                | مجموع تحویل: ${number(order.total_delivered)}
+                | باقی‌مانده: ${number(Math.max(0, order.total_ordered - order.total_delivered))}
+            </p>
+
+            <details class="order-details">
+                <summary>مشاهده اقلام و ثبت فاکتور دریافتی</summary>
+
+                ${order.items.map(renderMedicineItem).join("")}
+
+                ${order.delivery_status !== "delivered" ? `
+                <div class="delivery-form">
+                    <div class="field">
+                        <label>توضیحات فاکتور دریافتی</label>
+                        <textarea rows="2" data-delivery-notes="${Number(order.id)}"
+                            placeholder="توضیحات اختیاری"></textarea>
+                    </div>
+
+                    <p class="muted">
+                        همه اقلام باید جداگانه تأیید شوند؛ حتی اگر مقدار دریافتی یک قلم صفر باشد.
+                        مجموع تحویل عادی و اشانتیون نباید از مانده سفارش بیشتر شود.
+                    </p>
+
+                    <button type="button" data-save-delivery="${Number(order.id)}"
+                        ${savingOrders.has(Number(order.id)) ? "disabled" : ""}>
+                        ثبت نهایی فاکتور دریافتی
+                    </button>
                 </div>
-
-                <p>
-                    <strong>شرکت پخش:</strong>
-                    ${escapeHTML(order.supplier_name || "—")}
-                </p>
-
-                <div class="order-meta">
-                    <span>تاریخ سفارش: ${dateText(order.created_at)}</span>
-                    <span>تعداد اقلام: ${number(order.items.length)}</span>
-                    <span>درصد تحویل: ${number(order.delivery_progress)}٪</span>
-                </div>
-
-                <div class="progress-track">
-                    <div class="progress-fill"
-                        style="width:${Math.max(0, Math.min(100, order.delivery_progress))}%"></div>
-                </div>
-
-                <p class="muted">
-                    مجموع سفارش: ${number(order.total_ordered)}
-                    |
-                    مجموع تحویل: ${number(order.total_delivered)}
-                    |
-                    باقی‌مانده: ${number(
-                        Math.max(0, order.total_ordered - order.total_delivered)
-                    )}
-                </p>
-
-                <details class="order-details">
-                    <summary>مشاهده اقلام و ثبت تحویل</summary>
-
-                    ${order.items.map(renderMedicineItem).join("")}
-
-                    ${order.delivery_status !== "delivered" ? `
-                        <div class="delivery-form">
-                            <div class="field">
-                                <label>توضیحات این مرحله تحویل</label>
-                                <textarea rows="2"
-                                    data-delivery-notes="${Number(order.id)}"
-                                    placeholder="توضیحات اختیاری"></textarea>
-                            </div>
-
-                            <p class="muted">
-                                فقط اقلامی ثبت می‌شوند که تعداد دریافتی آن‌ها
-                                را وارد کرده و تأیید مرحله تحویل را فعال کرده باشید.
-                            </p>
-
-                            <button type="button"
-                                data-save-delivery="${Number(order.id)}"
-                                ${savingOrders.has(Number(order.id)) ? "disabled" : ""}>
-                                ثبت تحویل این مرحله
-                            </button>
-                        </div>
-                    ` : ""}
-                </details>
-            </article>
-        `;
+                ` : `
+                <p class="tag success">سفارش به‌طور کامل تحویل شده است.</p>
+                `}
+            </details>
+        </article>`;
     }).join("");
 }
 
-// بروزرسانی وضعیت نمایشی یک قلم پس از ورود تعداد
+/* -------------------------------------------------------
+   پیش‌نمایش مقادیر
+------------------------------------------------------- */
+
 function updateMedicinePreview(card, itemId) {
-    const order = orders.find(
-        item => Number(item.id) === Number(card.dataset.orderId)
-    );
+    const order = getOrderById(card.dataset.orderId);
+    const item = order?.items.find(x => Number(x.id) === Number(itemId));
+    if (!item) return;
 
-    const medicine = order?.items.find(
-        item => Number(item.id) === Number(itemId)
-    );
-
-    if (!medicine) return;
-
-    const normalInput = card.querySelector(
-        `[data-received="${itemId}"]`
-    );
-
-    const offerInput = card.querySelector(
-        `[data-offer="${itemId}"]`
-    );
-
-    const preview = card.querySelector(
-        `[data-preview="${itemId}"]`
-    );
-
-    const checkbox = card.querySelector(
-        `[data-confirm="${itemId}"]`
-    );
-
-    const confirmLabel = card.querySelector(
-        `[data-confirm-label="${itemId}"]`
-    );
-
-    const status = card.querySelector(
-        `[data-item-status="${itemId}"]`
-    );
+    const normalInput = card.querySelector(`[data-received="${itemId}"]`);
+    const offerInput = card.querySelector(`[data-offer="${itemId}"]`);
+    const preview = card.querySelector(`[data-preview="${itemId}"]`);
+    const checkbox = card.querySelector(`[data-confirm="${itemId}"]`);
+    const label = card.querySelector(`[data-confirm-label="${itemId}"]`);
 
     if (!normalInput || !offerInput || !preview) return;
 
     const normal = Number(normalInput.value || 0);
     const offer = Number(offerInput.value || 0);
-    const currentStage = normal + offer;
-
-    const previousTotal = toNumber(medicine.total_delivered);
-    const ordered = toNumber(medicine.quantity);
-    const remaining = toNumber(medicine.remaining);
-
-    const finalTotal = previousTotal + currentStage;
+    const stage = normal + offer;
+    const remaining = toNumber(item.remaining);
+    const finalTotal = toNumber(item.total_delivered) + stage;
 
     const invalid =
         !Number.isInteger(normal) ||
         !Number.isInteger(offer) ||
         normal < 0 ||
         offer < 0 ||
-        currentStage > remaining;
+        stage > remaining;
 
     preview.textContent =
-        "مجموع این مرحله: " + number(currentStage) +
-        " عدد | مجموع پس از این مرحله: " + number(finalTotal) +
-        " از " + number(ordered) +
-        " | مانده: " + number(Math.max(0, ordered - finalTotal));
+        `مجموع این فاکتور: ${number(stage)} عدد | ` +
+        `مجموع با تحویل قبلی: ${number(finalTotal)} از ${number(item.quantity)} | ` +
+        `مانده بعد از این فاکتور: ${number(Math.max(0, toNumber(item.quantity) - finalTotal))}`;
 
     preview.classList.toggle("invalid", invalid);
-    preview.classList.toggle(
-        "valid",
-        !invalid && currentStage > 0 && checkbox?.checked
-    );
+    preview.classList.toggle("valid", !invalid && checkbox?.checked);
 
-    if (confirmLabel) {
-        confirmLabel.classList.toggle(
-            "confirmed",
-            Boolean(checkbox?.checked)
-        );
-    }
-
-    if (status) {
-        const complete = finalTotal >= ordered && !invalid;
-        const confirmed = Boolean(checkbox?.checked);
-
-        if (complete && confirmed) {
-            status.classList.add("complete");
-            status.innerHTML = `
-                <span class="status-icon">✓</span>
-                تحویل کامل و تأیید شد
-            `;
-        } else {
-            status.classList.remove("complete");
-
-            if (currentStage > 0 && confirmed && !invalid) {
-                status.innerHTML = `
-                    <span class="status-icon">✓</span>
-                    تحویل این مرحله تأیید شد؛
-                    مانده ${number(Math.max(0, ordered - finalTotal))}
-                `;
-            } else if (complete && !confirmed) {
-                status.innerHTML = `
-                    <span class="status-icon">◷</span>
-                    آماده تکمیل؛ منتظر تأیید مرحله
-                `;
-            } else {
-                status.innerHTML = `
-                    <span class="status-icon">◷</span>
-                    باقی‌مانده ${number(Math.max(0, ordered - finalTotal))}
-                `;
-            }
-        }
+    if (label) {
+        label.classList.toggle("confirmed", Boolean(checkbox?.checked));
     }
 }
 
-// تأیید یا لغو تأیید مستقل یک دارو در دیتابیس
-async function toggleMedicineConfirmation(itemId, button) {
-    const numericItemId = Number(itemId);
+/* -------------------------------------------------------
+   تأیید مستقل قلم در فاکتور جدید
+   تأیید در زمان ثبت نهایی در delivery_items ذخیره می‌شود.
+------------------------------------------------------- */
 
-    if (confirmingItems.has(numericItemId)) return;
+async function toggleItemConfirmation(itemId, button) {
+    const id = Number(itemId);
+    if (confirmingItems.has(id)) return;
 
-    let order = null;
-    let medicine = null;
+    confirmingItems.add(id);
+    button.disabled = true;
 
-    for (const currentOrder of orders) {
-        const found = currentOrder.items.find(
-            item => Number(item.id) === numericItemId
-        );
+    const orderCard = button.closest("[data-order-id]");
+    const editor = orderCard?.querySelector(`[data-editor="${id}"]`);
 
-        if (found) {
-            order = currentOrder;
-            medicine = found;
-            break;
-        }
-    }
-
-    if (!medicine || !order) {
-        alert("اطلاعات داروی موردنظر پیدا نشد.");
+    if (!editor) {
+        confirmingItems.delete(id);
+        button.disabled = false;
         return;
     }
 
-    const newValue = medicine.is_confirmed !== true;
+    const checkbox = editor.querySelector(`[data-confirm="${id}"]`);
+    checkbox.checked = !checkbox.checked;
 
-    const question = newValue
-        ? "آیا از تأیید داروی «" + medicine.medicine_name + "» مطمئن هستی؟"
-        : "آیا می‌خواهی تأیید داروی «" + medicine.medicine_name + "» لغو شود؟";
+    updateMedicinePreview(orderCard, id);
 
-    if (!confirm(question)) return;
+    button.classList.toggle("confirmed", checkbox.checked);
+    button.textContent = checkbox.checked ? "✓ تأیید شد" : "✓ تأیید";
 
-    confirmingItems.add(numericItemId);
-
-    if (button) {
-        button.disabled = true;
-        button.textContent = "...";
-    }
-
-    try {
-        const result = await db
-            .from("pharmacy_order_items")
-            .update({
-                is_confirmed: newValue
-            })
-            .eq("id", numericItemId)
-            .eq("pharmacy_id", pharmacyId)
-            .select("id, is_confirmed")
-            .single();
-
-        if (result.error) throw result.error;
-
-        medicine.is_confirmed = result.data.is_confirmed === true;
-
-        renderOrders();
-
-        showMessage(
-            newValue
-                ? "دارو با موفقیت تأیید شد."
-                : "تأیید دارو لغو شد."
-        );
-
-    } catch (error) {
-        console.error("Medicine confirmation error:", error);
-
-        alert(
-            "ذخیره تأیید دارو انجام نشد:\n" +
-            (error.message || "خطای نامشخص")
-        );
-
-        showMessage("ذخیره تأیید دارو با خطا مواجه شد.", true);
-
-    } finally {
-        confirmingItems.delete(numericItemId);
-        renderOrders();
-    }
+    confirmingItems.delete(id);
+    button.disabled = false;
 }
 
-// نمایش تاریخچه
-function renderHistory() {
-    const box = $("deliveryHistory");
+/* -------------------------------------------------------
+   ثبت نهایی فاکتور دریافتی
+------------------------------------------------------- */
 
-    if (!deliveryHistory.length) {
-        box.innerHTML =
-            '<p class="empty">هنوز تحویلی ثبت نشده است.</p>';
-        return;
-    }
-
-    box.innerHTML = deliveryHistory.map(delivery => {
-        const normalTotal = delivery.items.reduce(
-            (sum, item) => sum + toNumber(item.received_quantity), 0
-        );
-
-        const offerTotal = delivery.items.reduce(
-            (sum, item) => sum + toNumber(item.offer_received_quantity), 0
-        );
-
-        return `
-            <div class="history-item">
-                <strong>فاکتور ${number(delivery.purchase_order_id)}</strong>
-
-                <p>شرکت پخش: ${escapeHTML(delivery.supplier_name)}</p>
-                <p>زمان ثبت: ${dateTimeText(delivery.delivered_at)}</p>
-                <p>تعداد اقلام ثبت‌شده: ${number(delivery.items.length)}</p>
-
-                <p>
-                    مجموع تحویل عادی: ${number(normalTotal)}
-                    |
-                    مجموع اشانتیون: ${number(offerTotal)}
-                    |
-                    مجموع دریافتی: ${number(normalTotal + offerTotal)}
-                </p>
-
-                ${delivery.items.map(item => {
-                    const normal = toNumber(item.received_quantity);
-                    const offer = toNumber(item.offer_received_quantity);
-
-                    return `
-                        <p>
-                            ${escapeHTML(item.medicine_name)}:
-                            عادی ${number(normal)}،
-                            اشانتیون ${number(offer)}،
-                            مجموع ${number(normal + offer)}
-                            ${item.expiry_date
-                                ? "، انقضا: " + dateText(item.expiry_date)
-                                : ""}
-                        </p>
-                    `;
-                }).join("")}
-
-                ${delivery.notes
-                    ? `<p>توضیحات: ${escapeHTML(delivery.notes)}</p>`
-                    : ""}
-            </div>
-        `;
-    }).join("");
-}
-
-// بروزرسانی کسری مرتبط با قلم سفارش
-async function updateShortageAfterDelivery(item, remaining) {
-    const now = new Date().toISOString();
-
-    if (!item.shortage_id) {
-        return;
-    }
-
-    let updateData;
-
-    if (remaining > 0) {
-        updateData = {
-            quantity: Math.max(1, Math.ceil(remaining)),
-            status: "partial",
-            updated_at: now
-        };
-    } else {
-        // به دلیل شرط quantity >= 1، مقدار quantity را صفر نمی‌کنیم.
-        updateData = {
-            status: "delivered",
-            updated_at: now
-        };
-    }
-
-    const result = await db
-        .from("pharmacy_shortages")
-        .update(updateData)
-        .eq("id", item.shortage_id)
-        .eq("pharmacy_id", pharmacyId)
-        .select("id");
-
-    if (result.error) throw result.error;
-
-    if (!result.data?.length) {
-        throw new Error(
-            "به‌روزرسانی کسری داروی " +
-            item.medicine_name + " انجام نشد."
-        );
-    }
-}
-
-// محاسبه تکمیل سفارش با احتساب تحویل عادی و اشانتیون
-async function calculateOrderCompletion(orderId) {
-    const order = orders.find(
-        item => Number(item.id) === Number(orderId)
-    );
-
-    if (!order) {
-        return { complete: false, items: [] };
-    }
-
-    const ids = order.items.map(item => item.id);
-
-    if (!ids.length) {
-        return { complete: false, items: [] };
-    }
-
-    const result = await db
-        .from("pharmacy_delivery_items")
-        .select(
-            "order_item_id, received_quantity, offer_received_quantity"
-        )
-        .eq("pharmacy_id", pharmacyId)
-        .in("order_item_id", ids);
-
-    if (result.error) throw result.error;
-
-    const totals = {};
-
-    for (const row of (result.data || [])) {
-        const id = String(row.order_item_id);
-
-        if (!totals[id]) {
-            totals[id] = 0;
-        }
-
-        totals[id] +=
-            toNumber(row.received_quantity) +
-            toNumber(row.offer_received_quantity);
-    }
-
-    const itemResults = order.items.map(item => {
-        const total = totals[String(item.id)] || 0;
-        const ordered = toNumber(item.quantity);
-
-        return {
-            id: item.id,
-            ordered,
-            received: total,
-            remaining: Math.max(0, ordered - total),
-            complete: total >= ordered
-        };
-    });
-
-    const complete = itemResults.length > 0 &&
-        itemResults.every(item => item.complete);
-
-    return {
-        complete,
-        items: itemResults
-    };
-}
-
-// ثبت یک مرحله تحویل
 async function saveDelivery(orderId, button) {
-    const numericOrderId = Number(orderId);
+    const id = Number(orderId);
+    if (savingOrders.has(id)) return;
 
-    if (savingOrders.has(numericOrderId)) return;
-
-    const order = orders.find(
-        item => Number(item.id) === numericOrderId
-    );
+    const order = getOrderById(id);
 
     if (!order || order.delivery_status === "delivered") {
-        alert("این فاکتور قبلاً به‌طور کامل تحویل شده است.");
+        alert("این سفارش قبلاً به‌طور کامل تحویل شده است.");
         return;
     }
 
     const card = button.closest("[data-order-id]");
-
     if (!card) {
         alert("اطلاعات فاکتور پیدا نشد.");
         return;
@@ -991,103 +700,76 @@ async function saveDelivery(orderId, button) {
     const deliveryItems = [];
 
     for (const item of order.items) {
-        if (toNumber(item.remaining) <= 0) continue;
+        const remaining = toNumber(item.remaining);
 
-        const receivedInput = card.querySelector(
-            `[data-received="${item.id}"]`
-        );
+        if (remaining <= 0) continue;
 
-        const offerInput = card.querySelector(
-            `[data-offer="${item.id}"]`
-        );
+        const normalInput = card.querySelector(`[data-received="${item.id}"]`);
+        const offerInput = card.querySelector(`[data-offer="${item.id}"]`);
+        const confirmInput = card.querySelector(`[data-confirm="${item.id}"]`);
+        const expiryInput = card.querySelector(`[data-expiry="${item.id}"]`);
 
-        const confirmInput = card.querySelector(
-            `[data-confirm="${item.id}"]`
-        );
+        if (!normalInput || !offerInput || !confirmInput) {
+            alert("برای بررسی تمام اقلام، ابتدا بخش اقلام فاکتور را باز کن.");
+            return;
+        }
 
-        if (!receivedInput || !offerInput) continue;
-
-        const received = Number(receivedInput.value || 0);
+        const normal = Number(normalInput.value || 0);
         const offer = Number(offerInput.value || 0);
+        const stageTotal = normal + offer;
 
-        const expiry = card.querySelector(
-            `[data-expiry="${item.id}"]`
-        )?.value || null;
-
-        if (!Number.isInteger(received) || received < 0) {
-            alert(
-                "تعداد تحویل عادی برای " +
-                item.medicine_name + " معتبر نیست."
-            );
-            receivedInput.focus();
+        if (
+            !Number.isInteger(normal) || normal < 0 ||
+            !Number.isInteger(offer) || offer < 0
+        ) {
+            alert(`تعداد واردشده برای «${item.medicine_name}» معتبر نیست.`);
             return;
         }
 
-        if (!Number.isInteger(offer) || offer < 0) {
+        if (stageTotal > remaining) {
             alert(
-                "تعداد اشانتیون برای " +
-                item.medicine_name + " معتبر نیست."
+                `مجموع عادی و اشانتیون «${item.medicine_name}» بیشتر از مانده سفارش است.\n` +
+                `مانده: ${number(remaining)}`
             );
-            offerInput.focus();
             return;
         }
 
-        const stageTotal = received + offer;
-
-        if (stageTotal > item.remaining) {
-            alert(
-                "مجموع تحویل عادی و اشانتیون برای " +
-                item.medicine_name +
-                " بیشتر از مقدار باقی‌مانده است.\n\n" +
-                "مقدار باقی‌مانده: " + number(item.remaining) +
-                "\nمجموع واردشده: " + number(stageTotal)
-            );
-            receivedInput.focus();
-            return;
-        }
-
-        if (stageTotal === 0) continue;
-
-        if (!confirmInput?.checked) {
-            alert(
-                "لطفاً مقدار دریافتی داروی «" +
-                item.medicine_name +
-                "» را بررسی و تیک تأیید مرحله تحویل آن را فعال کن."
-            );
-
-            confirmInput?.focus();
+        if (!confirmInput.checked) {
+            alert(`ابتدا قلم «${item.medicine_name}» را بررسی و تأیید کن.`);
+            confirmInput.focus();
             return;
         }
 
         deliveryItems.push({
             item,
-            received,
+            received: normal,
             offer,
-            expiry
+            expiry: expiryInput?.value || null
         });
     }
 
     if (!deliveryItems.length) {
-        alert(
-            "برای ثبت تحویل، ابتدا روی مداد دارو کلیک کن، " +
-            "تعداد دریافتی را وارد و تأیید مرحله تحویل را فعال کن."
-        );
+        alert("قلمی برای ثبت در این فاکتور وجود ندارد.");
         return;
     }
 
-    savingOrders.add(numericOrderId);
-    button.disabled = true;
-    button.textContent = "در حال ثبت تحویل...";
+    const unconfirmed = deliveryItems.some(row => !row.item.id);
+    if (unconfirmed) {
+        alert("اطلاعات یکی از اقلام معتبر نیست.");
+        return;
+    }
 
-    let deliveryId = null;
-    let itemsInserted = false;
+    savingOrders.add(id);
+    button.disabled = true;
+    button.textContent = "در حال ثبت نهایی...";
+
+    let headerId = null;
+    let itemsSaved = false;
 
     try {
-        const notes = card.querySelector(
-            `[data-delivery-notes="${numericOrderId}"]`
-        )?.value.trim() || null;
+        const notes = card.querySelector(`[data-delivery-notes="${id}"]`)
+            ?.value.trim() || null;
 
-        // ثبت سربرگ تحویل
         const headerResult = await db
             .from("pharmacy_deliveries")
             .insert({
@@ -1095,25 +777,25 @@ async function saveDelivery(orderId, button) {
                 purchase_order_id: order.id,
                 delivered_at: new Date().toISOString(),
                 notes,
-                created_by: currentUser.id
+                created_by: currentUser.id,
+                is_finalized: false
             })
             .select("id")
             .single();
 
         if (headerResult.error) throw headerResult.error;
+        headerId = headerResult.data.id;
 
-        deliveryId = headerResult.data.id;
-
-        // ثبت اقلام تحویل
         const payload = deliveryItems.map(row => ({
-            delivery_id: deliveryId,
+            delivery_id: headerId,
             pharmacy_id: pharmacyId,
             order_item_id: row.item.id,
             medicine_name: row.item.medicine_name,
             ordered_quantity: toNumber(row.item.quantity),
             received_quantity: row.received,
             offer_received_quantity: row.offer,
-            expiry_date: row.expiry
+            expiry_date: row.expiry,
+            is_confirmed: true
         }));
 
         const insertResult = await db
@@ -1121,152 +803,506 @@ async function saveDelivery(orderId, button) {
             .insert(payload);
 
         if (insertResult.error) throw insertResult.error;
+        itemsSaved = true;
 
-        itemsInserted = true;
+        const finalizeResult = await db
+            .from("pharmacy_deliveries")
+            .update({ is_finalized: true })
+            .eq("id", headerId)
+            .eq("pharmacy_id", pharmacyId)
+            .select("id")
+            .single();
 
-        // بروزرسانی کسری‌ها؛ خطای جانبی مانع ثبت تحویل نمی‌شود.
-        const shortageErrors = [];
-
-        for (const row of deliveryItems) {
-            const newRemaining = Math.max(
-                0,
-                row.item.remaining - row.received - row.offer
-            );
-
-            try {
-                await updateShortageAfterDelivery(
-                    row.item,
-                    newRemaining
-                );
-            } catch (error) {
-                console.error("Shortage update error:", error);
-
-                shortageErrors.push(
-                    row.item.medicine_name + ": " + error.message
-                );
-            }
-        }
-
-        const refreshed = await calculateOrderCompletion(order.id);
-
-        let orderStatusError = null;
-
-        if (refreshed.complete) {
-            const updateOrder = await db
-                .from("pharmacy_purchase_orders")
-                .update({
-                    status: "delivered",
-                    updated_at: new Date().toISOString()
-                })
-                .eq("id", order.id)
-                .eq("pharmacy_id", pharmacyId)
-                .select("id");
-
-            if (updateOrder.error) {
-                console.error(
-                    "Order status update error:",
-                    updateOrder.error
-                );
-
-                orderStatusError =
-                    "وضعیت فاکتور در جدول سفارش بروزرسانی نشد.";
-            }
-        }
-
-        await loadOrders();
-        await loadHistory();
-
-        if (shortageErrors.length || orderStatusError) {
-            showMessage(
-                "تحویل ثبت شد، اما بعضی اطلاعات جانبی نیاز به بررسی دارند.",
-                true
-            );
-
-            alert(
-                "تحویل در تاریخچه ثبت شد.\n\n" +
-                "موارد جانبی نیازمند بررسی:\n" +
-                shortageErrors.join("\n") +
-                (orderStatusError ? "\n" + orderStatusError : "")
-            );
-        } else {
-            showMessage(
-                refreshed.complete
-                    ? "تمام اقلام فاکتور تحویل شدند."
-                    : "مرحله تحویل با موفقیت ثبت شد."
-            );
-
-            alert(
-                refreshed.complete
-                    ? "تحویل کامل فاکتور ثبت شد."
-                    : "تحویل این مرحله ثبت شد. مقدار باقی‌مانده قابل پیگیری است."
+        if (finalizeResult.error) {
+            throw new Error(
+                "اقلام ذخیره شدند اما نهایی‌سازی سربرگ انجام نشد. " +
+                "فاکتور را دوباره ثبت نکن؛ صفحه را بروزرسانی و بررسی کن. " +
+                finalizeResult.error.message
             );
         }
+
+        await refreshAll();
+
+        showMessage("فاکتور دریافتی با موفقیت ثبت نهایی شد.");
+        alert("فاکتور با موفقیت ثبت شد و در بخش فاکتورهای ثبت‌شده قرار گرفت.");
 
     } catch (error) {
-        console.error(error);
+        console.error("Save invoice error:", error);
 
-        let cleanupMessage = "";
-
-        // اگر سربرگ ساخته شده ولی اقلام ثبت نشده‌اند،
-        // حذف سربرگ به‌صورت best-effort انجام می‌شود.
-        if (deliveryId && !itemsInserted) {
+        if (headerId && !itemsSaved) {
             const cleanup = await db
                 .from("pharmacy_deliveries")
                 .delete()
-                .eq("id", deliveryId)
+                .eq("id", headerId)
                 .eq("pharmacy_id", pharmacyId);
 
             if (cleanup.error) {
-                console.error("Delivery cleanup error:", cleanup.error);
-
-                cleanupMessage =
-                    "\nهمچنین حذف سربرگ ناقص ممکن نشد؛ آن را در دیتابیس بررسی کن.";
+                console.error("Header cleanup error:", cleanup.error);
             }
         }
 
-        alert(
-            "خطا در ثبت تحویل: " +
-            (error.message || "خطای نامشخص") +
-            cleanupMessage
-        );
-
-        showMessage("ثبت تحویل با خطا مواجه شد.", true);
-
-        if (itemsInserted) {
+        if (itemsSaved) {
+            alert(
+                "اقلام فاکتور در دیتابیس ذخیره شده‌اند، اما مرحله نهایی‌سازی با خطا مواجه شد.\n" +
+                "برای جلوگیری از ثبت تکراری، دوباره ثبت نکن؛ صفحه را بروزرسانی کن و بخش فاکتورهای ثبت‌شده را بررسی کن.\n\n" +
+                (error.message || "")
+            );
             try {
-                await loadOrders();
-                await loadHistory();
-            } catch (reloadError) {
-                console.error(reloadError);
+                await refreshAll();
+            } catch (refreshError) {
+                console.error(refreshError);
             }
+        } else {
+            alert("ثبت فاکتور انجام نشد:\n" + (error.message || "خطای نامشخص"));
         }
+
+        showMessage("ثبت فاکتور با خطا مواجه شد.", true);
 
     } finally {
-        savingOrders.delete(numericOrderId);
+        savingOrders.delete(id);
         renderOrders();
     }
 }
 
-// بروزرسانی کل صفحه
-async function refreshAll() {
-    $("ordersList").innerHTML =
-        '<p class="empty">در حال بروزرسانی...</p>';
+/* -------------------------------------------------------
+   جستجو و نمایش فاکتورهای ثبت‌شده
+------------------------------------------------------- */
 
-    await loadOrders();
-    await loadHistory();
+function getFilteredRegisteredInvoices() {
+    const search = normalize($("registeredSearchInput").value);
 
-    showMessage("اطلاعات با موفقیت بروزرسانی شد.");
+    return registeredInvoices.filter(invoice => {
+        const text = normalize(
+            invoice.id + " " +
+            invoice.purchase_order_id + " " +
+            invoice.supplier_name + " " +
+            invoice.items.map(item => item.medicine_name).join(" ")
+        );
+
+        return text.includes(search);
+    });
 }
 
-// رویدادهای صفحه
+function renderRegisteredInvoices() {
+    const box = $("registeredInvoices");
+    const filtered = getFilteredRegisteredInvoices();
+
+    $("registeredResultCount").textContent =
+        number(filtered.length) + " فاکتور";
+
+    const completeCount = registeredInvoices.filter(
+        invoice => invoice.invoice_complete
+    ).length;
+
+    $("registeredCompleteCount").textContent = number(completeCount);
+    $("registeredIncompleteCount").textContent =
+        number(registeredInvoices.length - completeCount);
+
+    if (!filtered.length) {
+        box.innerHTML = '<p class="empty">فاکتور ثبت‌شده‌ای با این مشخصات پیدا نشد.</p>';
+        return;
+    }
+
+    box.innerHTML = filtered.map(invoice => {
+        const id = Number(invoice.id);
+        const complete = invoice.invoice_complete;
+        const busy = editingInvoices.has(id);
+        const deleting = deletingInvoices.has(id);
+
+        return `
+        <article class="invoice-card ${complete ? "complete" : "incomplete"}"
+            data-registered-invoice="${id}">
+
+            <div class="order-heading">
+                <h3>فاکتور ثبت‌شده شماره ${number(id)}</h3>
+                <span class="tag ${complete ? "success" : "warning"}">
+                    ${complete ? "فاکتور کامل" : "فاکتور ناقص"}
+                </span>
+            </div>
+
+            <p><strong>شرکت پخش:</strong> ${escapeHTML(invoice.supplier_name)}</p>
+
+            <div class="order-meta">
+                <span>شماره سفارش: ${number(invoice.purchase_order_id)}</span>
+                <span>تاریخ ثبت: ${dateTimeText(invoice.delivered_at)}</span>
+                <span>تعداد اقلام: ${number(invoice.items.length)}</span>
+            </div>
+
+            <div class="invoice-summary">
+                <span>تحویل عادی: ${number(invoice.normal_total)}</span>
+                <span>اشانتیون: ${number(invoice.offer_total)}</span>
+                <strong>مجموع: ${number(invoice.received_total)}</strong>
+            </div>
+
+            <details class="order-details">
+                <summary>مشاهده و ویرایش اقلام همین فاکتور</summary>
+
+                ${invoice.items.map(item => {
+                    const itemId = Number(item.id);
+                    const total = toNumber(item.received_quantity) +
+                        toNumber(item.offer_received_quantity);
+                    const ordered = toNumber(item.ordered_quantity);
+                    const itemComplete = total >= ordered;
+
+                    return `
+                    <div class="invoice-item" data-invoice-item="${itemId}">
+                        <strong>${escapeHTML(item.medicine_name)}</strong>
+
+                        <div class="medicine-info" style="margin-top:8px">
+                            <span>تعداد سفارش: ${number(ordered)}</span>
+                            <span>تحویل عادی: ${number(item.received_quantity)}</span>
+                            <span>اشانتیون: ${number(item.offer_received_quantity)}</span>
+                            <span>مجموع: ${number(total)}</span>
+                            <span>انقضا: ${dateText(item.expiry_date)}</span>
+                            <span class="tag ${itemComplete ? "success" : "warning"}">
+                                ${itemComplete ? "کامل" : "ناقص"}
+                            </span>
+                        </div>
+
+                        <div class="invoice-edit-grid">
+                            <div class="field">
+                                <label>تعداد عادی</label>
+                                <input type="number" min="0" step="1"
+                                    data-edit-normal="${itemId}"
+                                    value="${toNumber(item.received_quantity)}">
+                            </div>
+
+                            <div class="field">
+                                <label>تعداد اشانتیون</label>
+                                <input type="number" min="0" step="1"
+                                    data-edit-offer="${itemId}"
+                                    value="${toNumber(item.offer_received_quantity)}">
+                            </div>
+
+                            <div class="field">
+                                <label>تاریخ انقضا</label>
+                                <input type="date" data-edit-expiry="${itemId}"
+                                    value="${escapeHTML(item.expiry_date || "")}">
+                            </div>
+                        </div>
+
+                        <div class="invoice-item-actions">
+                            <button type="button" class="small-button"
+                                data-save-invoice-item="${itemId}"
+                                ${busy ? "disabled" : ""}>
+                                ذخیره تغییرات این قلم
+                            </button>
+                            <span class="muted" data-edit-feedback="${itemId}"></span>
+                        </div>
+                    </div>`;
+                }).join("")}
+
+                <div class="field" style="margin-top:12px">
+                    <label>توضیحات فاکتور</label>
+                    <textarea rows="2" data-edit-invoice-notes="${id}">${escapeHTML(invoice.notes || "")}</textarea>
+                </div>
+
+                <div class="invoice-actions">
+                    <button type="button" class="light-button"
+                        data-save-invoice-notes="${id}">
+                        ذخیره توضیحات فاکتور
+                    </button>
+                </div>
+            </details>
+
+            <div class="invoice-actions">
+                <button type="button" class="danger"
+                    data-delete-invoice="${id}" ${deleting ? "disabled" : ""}>
+                    ${deleting ? "در حال حذف..." : "حذف فاکتور"}
+                </button>
+            </div>
+        </article>`;
+    }).join("");
+}
+
+/* -------------------------------------------------------
+   ویرایش مستقیم یک قلم فاکتور ثبت‌شده
+------------------------------------------------------- */
+
+async function saveRegisteredInvoiceItem(invoiceId, itemId, button) {
+    const invoice = getRegisteredInvoiceById(invoiceId);
+    if (!invoice) {
+        alert("فاکتور پیدا نشد.");
+        return;
+    }
+
+    const item = invoice.items.find(x => Number(x.id) === Number(itemId));
+    if (!item) {
+        alert("قلم فاکتور پیدا نشد.");
+        return;
+    }
+
+    const card = button.closest("[data-registered-invoice]");
+    const normalInput = card.querySelector(`[data-edit-normal="${itemId}"]`);
+    const offerInput = card.querySelector(`[data-edit-offer="${itemId}"]`);
+    const expiryInput = card.querySelector(`[data-edit-expiry="${itemId}"]`);
+
+    const normal = Number(normalInput.value);
+    const offer = Number(offerInput.value);
+
+    if (
+        !Number.isInteger(normal) || normal < 0 ||
+        !Number.isInteger(offer) || offer < 0
+    ) {
+        alert("تعدادها باید عدد صحیح و صفر یا بیشتر باشند.");
+        return;
+    }
+
+    const orderItem = invoice.order?.items.find(
+        x => Number(x.id) === Number(item.order_item_id)
+    );
+
+    if (!orderItem) {
+        alert("قلم متناظر در سفارش اصلی پیدا نشد؛ امکان بررسی مانده وجود ندارد.");
+        return;
+    }
+
+    // مجموع سایر فاکتورها، بدون احتساب همین قلم از همین فاکتور
+    const otherRows = await db
+        .from("pharmacy_delivery_items")
+        .select("id,received_quantity,offer_received_quantity")
+        .eq("pharmacy_id", pharmacyId)
+        .eq("order_item_id", item.order_item_id)
+        .neq("id", item.id);
+
+    if (otherRows.error) {
+        alert("بررسی مجموع تحویل‌های قبلی ممکن نشد:\n" + otherRows.error.message);
+        return;
+    }
+
+    const receivedElsewhere = (otherRows.data || []).reduce(
+        (sum, row) =>
+            sum + toNumber(row.received_quantity) +
+            toNumber(row.offer_received_quantity), 0
+    );
+
+    const ordered = toNumber(orderItem.quantity);
+
+    if (receivedElsewhere + normal + offer > ordered) {
+        const maxAllowed = Math.max(0, ordered - receivedElsewhere);
+        alert(
+            "مجموع تحویل این قلم در تمام فاکتورها از تعداد سفارش بیشتر می‌شود.\n" +
+            "حداکثر مجموع مجاز برای این فاکتور: " + number(maxAllowed)
+        );
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "در حال ذخیره...";
+
+    try {
+        const update = await db
+            .from("pharmacy_delivery_items")
+            .update({
+                received_quantity: normal,
+                offer_received_quantity: offer,
+                expiry_date: expiryInput.value || null,
+                is_confirmed: true
+            })
+            .eq("id", item.id)
+            .eq("delivery_id", invoice.id)
+            .eq("pharmacy_id", pharmacyId)
+            .select("id")
+            .single();
+
+        if (update.error) throw update.error;
+
+        showMessage("تغییرات قلم فاکتور ذخیره شد.");
+        await refreshAll();
+
+    } catch (error) {
+        console.error(error);
+        alert("ذخیره تغییرات انجام نشد:\n" + (error.message || "خطای نامشخص"));
+        showMessage("خطا در ویرایش قلم فاکتور.", true);
+    } finally {
+        button.disabled = false;
+        button.textContent = "ذخیره تغییرات این قلم";
+    }
+}
+
+/* -------------------------------------------------------
+   ویرایش توضیحات فاکتور ثبت‌شده
+------------------------------------------------------- */
+
+async function saveRegisteredInvoiceNotes(invoiceId, button) {
+    const card = button.closest("[data-registered-invoice]");
+    const textarea = card.querySelector(
+        `[data-edit-invoice-notes="${invoiceId}"]`
+    );
+
+    button.disabled = true;
+
+    try {
+        const result = await db
+            .from("pharmacy_deliveries")
+            .update({ notes: textarea.value.trim() || null })
+            .eq("id", invoiceId)
+            .eq("pharmacy_id", pharmacyId)
+            .eq("is_finalized", true)
+            .select("id")
+            .single();
+
+        if (result.error) throw result.error;
+
+        await refreshAll();
+        showMessage("توضیحات فاکتور ذخیره شد.");
+
+    } catch (error) {
+        console.error(error);
+        alert("ذخیره توضیحات انجام نشد:\n" + (error.message || ""));
+    } finally {
+        button.disabled = false;
+    }
+}
+
+/* -------------------------------------------------------
+   حذف فاکتور ثبت‌شده
+------------------------------------------------------- */
+
+async function deleteRegisteredInvoice(invoiceId, button) {
+    const id = Number(invoiceId);
+    if (deletingInvoices.has(id)) return;
+
+    const invoice = getRegisteredInvoiceById(id);
+    if (!invoice) {
+        alert("فاکتور پیدا نشد.");
+        return;
+    }
+
+    const accepted = confirm(
+        `آیا از حذف فاکتور شماره ${id} مطمئنی؟\n\n` +
+        "تمام اقلام همین فاکتور نیز حذف می‌شوند و مجموع تحویل سفارش دوباره محاسبه خواهد شد."
+    );
+
+    if (!accepted) return;
+
+    deletingInvoices.add(id);
+    button.disabled = true;
+    button.textContent = "در حال حذف...";
+
+    try {
+        // ابتدا اقلام فاکتور حذف می‌شوند.
+        const itemsDelete = await db
+            .from("pharmacy_delivery_items")
+            .delete()
+            .eq("delivery_id", id)
+            .eq("pharmacy_id", pharmacyId);
+
+        if (itemsDelete.error) throw itemsDelete.error;
+
+        // سپس سربرگ حذف می‌شود.
+        const headerDelete = await db
+            .from("pharmacy_deliveries")
+            .delete()
+            .eq("id", id)
+            .eq("pharmacy_id", pharmacyId)
+            .select("id")
+            .single();
+
+        if (headerDelete.error) {
+            throw new Error(
+                "اقلام حذف شدند اما سربرگ حذف نشد. " +
+                headerDelete.error.message
+            );
+        }
+
+        await refreshAll();
+        showMessage("فاکتور و اقلام آن حذف شدند.");
+
+    } catch (error) {
+        console.error(error);
+        alert(
+            "حذف فاکتور با خطا مواجه شد:\n" +
+            (error.message || "خطای نامشخص") +
+            "\nصفحه را بروزرسانی و وضعیت فاکتور را بررسی کن."
+        );
+        showMessage("خطا در حذف فاکتور.", true);
+
+        try {
+            await refreshAll();
+        } catch (refreshError) {
+            console.error(refreshError);
+        }
+    } finally {
+        deletingInvoices.delete(id);
+        renderRegisteredInvoices();
+    }
+}
+
+/* -------------------------------------------------------
+   تاریخچه تحویل‌ها
+------------------------------------------------------- */
+
+function renderHistory() {
+    const box = $("deliveryHistory");
+
+    if (!deliveryHistory.length) {
+        box.innerHTML = '<p class="empty">هنوز تحویلی ثبت نشده است.</p>';
+        return;
+    }
+
+    box.innerHTML = deliveryHistory.map(delivery => {
+        const normal = delivery.items.reduce(
+            (sum, item) => sum + toNumber(item.received_quantity), 0
+        );
+
+        const offer = delivery.items.reduce(
+            (sum, item) => sum + toNumber(item.offer_received_quantity), 0
+        );
+
+        return `
+        <div class="history-item">
+            <strong>فاکتور تحویل ${number(delivery.id)}</strong>
+            <p>شماره سفارش: ${number(delivery.purchase_order_id)}</p>
+            <p>شرکت پخش: ${escapeHTML(delivery.supplier_name)}</p>
+            <p>زمان ثبت: ${dateTimeText(delivery.delivered_at)}</p>
+            <p>وضعیت: ${delivery.is_finalized ? "ثبت نهایی شده" : "نهایی نشده"}</p>
+            <p>تعداد اقلام: ${number(delivery.items.length)}</p>
+            <p>
+                تحویل عادی: ${number(normal)}
+                | اشانتیون: ${number(offer)}
+                | مجموع: ${number(normal + offer)}
+            </p>
+
+            ${delivery.items.map(item => `
+                <p>
+                    ${escapeHTML(item.medicine_name)}:
+                    عادی ${number(item.received_quantity)}،
+                    اشانتیون ${number(item.offer_received_quantity)}،
+                    مجموع ${number(toNumber(item.received_quantity) + toNumber(item.offer_received_quantity))}
+                    ${item.expiry_date ? "، انقضا: " + dateText(item.expiry_date) : ""}
+                </p>
+            `).join("")}
+
+            ${delivery.notes ? `<p>توضیحات: ${escapeHTML(delivery.notes)}</p>` : ""}
+        </div>`;
+    }).join("");
+}
+
+/* -------------------------------------------------------
+   بروزرسانی کامل صفحه
+------------------------------------------------------- */
+
+async function refreshAll() {
+    await loadOrders();
+    await loadRegisteredInvoices();
+    await loadHistory();
+}
+
+/* -------------------------------------------------------
+   رویدادهای صفحه
+------------------------------------------------------- */
+
 function setupEvents() {
     $("refreshBtn").addEventListener("click", async () => {
+        $("refreshBtn").disabled = true;
+
         try {
-            $("refreshBtn").disabled = true;
             await refreshAll();
+            showMessage("اطلاعات با موفقیت بروزرسانی شد.");
         } catch (error) {
             console.error(error);
-            showMessage(error.message, true);
+            showMessage(error.message || "خطا در بروزرسانی", true);
         } finally {
             $("refreshBtn").disabled = false;
         }
@@ -1275,125 +1311,130 @@ function setupEvents() {
     $("searchInput").addEventListener("input", renderOrders);
     $("statusFilter").addEventListener("change", renderOrders);
 
-    // فیلتر کارت‌های آماری
+    $("registeredSearchInput").addEventListener(
+        "input",
+        renderRegisteredInvoices
+    );
+
     document.querySelectorAll("[data-filter]").forEach(button => {
         button.addEventListener("click", () => {
             activeFilter = button.dataset.filter;
             $("statusFilter").value = "all";
-
             renderStats();
             renderOrders();
         });
     });
 
-    // رویدادهای کلیک در فهرست سفارش‌ها
+    // کلیک‌های بخش فاکتورهای دریافتی
     $("ordersList").addEventListener("click", event => {
-        const confirmButton = event.target.closest(
-            "[data-confirm-item]"
-        );
+        const confirmButton = event.target.closest("[data-confirm-item]");
 
         if (confirmButton) {
-            toggleMedicineConfirmation(
+            toggleItemConfirmation(
                 confirmButton.dataset.confirmItem,
                 confirmButton
             );
             return;
         }
 
-        const editButton = event.target.closest(
-            "[data-toggle-editor]"
-        );
+        const editButton = event.target.closest("[data-toggle-editor]");
 
         if (editButton) {
-            const itemId = editButton.dataset.toggleEditor;
+            const id = editButton.dataset.toggleEditor;
             const card = editButton.closest("[data-order-id]");
-
-            const editor = card?.querySelector(
-                `[data-editor="${itemId}"]`
-            );
+            const editor = card?.querySelector(`[data-editor="${id}"]`);
 
             if (!editor) return;
 
-            const willOpen = editor.classList.contains("hidden");
-
-            editor.classList.toggle("hidden", !willOpen);
-
-            editButton.textContent = willOpen ? "×" : "✎";
-            editButton.title = willOpen
-                ? "بستن ویرایش"
-                : "ویرایش مقدار تحویل";
-
+            const open = editor.classList.contains("hidden");
+            editor.classList.toggle("hidden", !open);
+            editButton.textContent = open ? "×" : "✎";
             return;
         }
 
-        const saveButton = event.target.closest(
-            "[data-save-delivery]"
-        );
+        const saveButton = event.target.closest("[data-save-delivery]");
 
         if (saveButton) {
-            saveDelivery(
-                Number(saveButton.dataset.saveDelivery),
-                saveButton
-            );
+            saveDelivery(saveButton.dataset.saveDelivery, saveButton);
         }
     });
 
-    // تغییر تعداد: تأیید مرحله تحویل باطل می‌شود.
+    // تغییر تعدادها، تأیید همان قلم را باطل می‌کند.
     $("ordersList").addEventListener("input", event => {
         const input = event.target;
-
         const itemId = input.dataset.received || input.dataset.offer;
 
         if (!itemId) return;
 
         const card = input.closest("[data-order-id]");
-        if (!card) return;
+        const checkbox = card?.querySelector(`[data-confirm="${itemId}"]`);
 
-        const checkbox = card.querySelector(
-            `[data-confirm="${itemId}"]`
-        );
-
-        if (checkbox) {
-            checkbox.checked = false;
-        }
+        if (checkbox) checkbox.checked = false;
 
         updateMedicinePreview(card, itemId);
     });
 
-    // ثبت تأیید مرحله تحویل
     $("ordersList").addEventListener("change", event => {
-        const checkbox = event.target;
+        const input = event.target;
 
-        if (!checkbox.matches("[data-confirm]")) return;
+        if (!input.matches("[data-confirm]")) return;
 
-        const itemId = checkbox.dataset.confirm;
-        const card = checkbox.closest("[data-order-id]");
-
-        if (!card) return;
-
-        const normalInput = card.querySelector(
-            `[data-received="${itemId}"]`
+        const id = input.dataset.confirm;
+        const card = input.closest("[data-order-id]");
+        const normal = Number(
+            card.querySelector(`[data-received="${id}"]`)?.value || 0
+        );
+        const offer = Number(
+            card.querySelector(`[data-offer="${id}"]`)?.value || 0
         );
 
-        const offerInput = card.querySelector(
-            `[data-offer="${itemId}"]`
-        );
+        if (input.checked && normal + offer <= 0) {
+            // تأیید مقدار صفر برای ثبت کسری مجاز است.
+            // در نتیجه اینجا تیک را لغو نمی‌کنیم.
+        }
 
-        const normal = Number(normalInput?.value || 0);
-        const offer = Number(offerInput?.value || 0);
+        updateMedicinePreview(card, id);
+    });
 
-        if (checkbox.checked && normal + offer <= 0) {
-            checkbox.checked = false;
+    // رویدادهای بخش فاکتورهای ثبت‌شده
+    $("registeredInvoices").addEventListener("click", event => {
+        const saveItemButton = event.target.closest("[data-save-invoice-item]");
 
-            alert("ابتدا مقدار واقعی دریافتی را وارد کن.");
+        if (saveItemButton) {
+            const invoiceCard = saveItemButton.closest("[data-registered-invoice]");
+            saveRegisteredInvoiceItem(
+                invoiceCard.dataset.registeredInvoice,
+                saveItemButton.dataset.saveInvoiceItem,
+                saveItemButton
+            );
             return;
         }
 
-        updateMedicinePreview(card, itemId);
+        const saveNotesButton = event.target.closest("[data-save-invoice-notes]");
+
+        if (saveNotesButton) {
+            saveRegisteredInvoiceNotes(
+                saveNotesButton.dataset.saveInvoiceNotes,
+                saveNotesButton
+            );
+            return;
+        }
+
+        const deleteButton = event.target.closest("[data-delete-invoice]");
+
+        if (deleteButton) {
+            deleteRegisteredInvoice(
+                deleteButton.dataset.deleteInvoice,
+                deleteButton
+            );
+        }
     });
 }
 
-// راه‌اندازی اولیه
+/* -------------------------------------------------------
+   راه‌اندازی
+------------------------------------------------------- */
+
 async function init() {
     try {
         if (!CONFIG?.url || !CONFIG?.anonKey) {
@@ -1404,13 +1445,9 @@ async function init() {
             throw new Error("کتابخانه Supabase بارگذاری نشده است.");
         }
 
-        db = window.supabase.createClient(
-            CONFIG.url,
-            CONFIG.anonKey
-        );
+        db = window.supabase.createClient(CONFIG.url, CONFIG.anonKey);
 
         const auth = await db.auth.getUser();
-
         if (auth.error) throw auth.error;
 
         currentUser = auth.data.user;
@@ -1421,19 +1458,16 @@ async function init() {
 
         pharmacyId = await findPharmacy();
 
-        await loadOrders();
-        await loadHistory();
+        await refreshAll();
 
-        showMessage(
-            "اتصال برقرار است و اطلاعات تحویل بارگذاری شد."
-        );
+        showMessage("اتصال برقرار است و فاکتورها بارگذاری شدند.");
 
         if (INVENTORY_ENABLED) {
             // اتصال انبار در مرحله راه‌اندازی دیتابیس انبار انجام می‌شود.
         }
 
     } catch (error) {
-        console.error(error);
+        console.error("Initialization error:", error);
 
         showMessage(
             "خطا: " + (error.message || "خطای نامشخص"),
@@ -1442,6 +1476,9 @@ async function init() {
 
         $("ordersList").innerHTML =
             '<p class="empty">دریافت فاکتورها با خطا مواجه شد.</p>';
+
+        $("registeredInvoices").innerHTML =
+            '<p class="empty">دریافت فاکتورهای ثبت‌شده با خطا مواجه شد.</p>';
 
         $("deliveryHistory").innerHTML =
             '<p class="empty">دریافت تاریخچه با خطا مواجه شد.</p>';
