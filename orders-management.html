@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -149,7 +148,7 @@
 
         .cart-item h3,
         .saved-order-item h4 {
-            margin: 0 0 12px;
+            margin: 0;
             color: #192944;
             font-size: 14px;
         }
@@ -231,10 +230,54 @@
             margin-bottom: 14px;
         }
 
-        .saved-order h3 {
-            margin: 0 0 10px;
+        /* عنوان شرکت و دکمه کشویی فاکتور */
+        .saved-order-heading {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 10px;
+            margin-bottom: 0;
+        }
+
+        .saved-order-heading h3 {
+            margin: 0;
             color: #192944;
             font-size: 15px;
+        }
+
+        .invoice-toggle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            flex-shrink: 0;
+            border: 1px solid #dfe4ec;
+            border-radius: 8px;
+            background: #eef1f5;
+            color: #192944;
+            font-size: 15px;
+            transition: transform .2s;
+        }
+
+        .invoice-toggle[aria-expanded="true"] {
+            background: #192944;
+            color: white;
+        }
+
+        .invoice-toggle .arrow {
+            display: inline-block;
+            transition: transform .2s;
+        }
+
+        .invoice-toggle[aria-expanded="true"] .arrow {
+            transform: rotate(180deg);
+        }
+
+        .saved-order-content {
+            margin-top: 14px;
+            border-top: 1px solid #e5e9ef;
+            padding-top: 12px;
         }
 
         .saved-order-info {
@@ -268,7 +311,9 @@
         }
 
         .saved-search-fields[hidden],
-        .item-edit-form[hidden] {
+        .item-edit-form[hidden],
+        .saved-orders-content[hidden],
+        .saved-order-content[hidden] {
             display: none !important;
         }
 
@@ -282,6 +327,14 @@
             color: #65748b;
             font-size: 12px;
             margin: 8px 0 0;
+        }
+
+        .saved-item-heading {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 9px;
+            margin-bottom: 10px;
         }
 
         .saved-item-summary {
@@ -298,25 +351,25 @@
             color: #192944;
         }
 
-        /* طراحی دکمه ویرایش هر قلم */
+        /* دکمه ویرایش کوچک و کنار نام دارو */
         .item-edit-button {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 7px;
-            min-width: 110px;
-            padding: 11px 18px;
-            margin-top: 10px;
+            gap: 4px;
+            min-width: 0;
+            width: auto;
+            flex-shrink: 0;
+            padding: 5px 9px;
+            margin: 0;
             background: #192944 !important;
             color: #ffffff !important;
             border: 1px solid #192944 !important;
-            border-radius: 9px;
+            border-radius: 7px;
             font-family: inherit;
-            font-size: 13px;
+            font-size: 11px;
             font-weight: 700;
             cursor: pointer;
-            visibility: visible;
-            opacity: 1;
         }
 
         .item-edit-button:hover {
@@ -361,6 +414,36 @@
             display: flex;
             gap: 8px;
             flex-wrap: wrap;
+        }
+
+        /* کشوی اصلی سفارش‌های ثبت‌شده */
+        .saved-orders-main-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            padding: 13px 15px;
+            margin-top: 12px;
+            border: 1px solid #dfe4ec;
+            border-radius: 10px;
+            background: #192944;
+            color: white;
+            font-size: 13px;
+            font-weight: 700;
+            text-align: right;
+        }
+
+        .saved-orders-main-toggle .arrow {
+            display: inline-block;
+            transition: transform .2s;
+        }
+
+        .saved-orders-main-toggle[aria-expanded="true"] .arrow {
+            transform: rotate(180deg);
+        }
+
+        .saved-orders-content {
+            padding-top: 5px;
         }
 
         .modal {
@@ -427,10 +510,6 @@
             .cart-grid,
             .saved-item-grid {
                 grid-template-columns: 1fr 1fr;
-            }
-
-            .item-edit-button {
-                width: 100%;
             }
         }
     </style>
@@ -544,42 +623,59 @@
     </div>
 
     <section class="panel" style="margin-top:20px">
+
         <h2>📦 سفارش‌های ثبت‌شده</h2>
+
         <p class="section-description">
             سفارش‌ها را بر اساس نام دارو، نام شرکت پخش یا هر دو جستجو کن.
             برای ویرایش هر قلم، دکمه ویرایش همان دارو را بزن.
         </p>
 
-        <div class="saved-search-box">
+        <button type="button"
+                id="savedOrdersMainToggle"
+                class="saved-orders-main-toggle"
+                aria-expanded="false"
+                aria-controls="savedOrdersMainContent">
+            <span id="savedOrdersMainToggleText">نمایش سفارش‌ها</span>
+            <span class="arrow">▼</span>
+        </button>
 
-            <div class="form-group">
-                <label for="savedSearchMode">نوع جستجو</label>
-                <select id="savedSearchMode">
-                    <option value="medicine">فقط نام دارو</option>
-                    <option value="supplier">فقط نام شرکت</option>
-                    <option value="both">نام دارو و نام شرکت</option>
-                </select>
+        <div id="savedOrdersMainContent"
+             class="saved-orders-content"
+             hidden>
+
+            <div class="saved-search-box">
+
+                <div class="form-group">
+                    <label for="savedSearchMode">نوع جستجو</label>
+                    <select id="savedSearchMode">
+                        <option value="medicine">فقط نام دارو</option>
+                        <option value="supplier">فقط نام شرکت</option>
+                        <option value="both">نام دارو و نام شرکت</option>
+                    </select>
+                </div>
+
+                <div id="savedMedicineSearchBox" class="form-group">
+                    <label for="savedMedicineSearch">نام دارو</label>
+                    <input id="savedMedicineSearch" class="search-input"
+                           type="search" placeholder="نام دارو را وارد کن...">
+                </div>
+
+                <div id="savedSupplierSearchBox" class="form-group" hidden>
+                    <label for="savedSupplierSearch">نام شرکت پخش</label>
+                    <input id="savedSupplierSearch" class="search-input"
+                           type="search" placeholder="نام شرکت پخش را وارد کن...">
+                </div>
+
+                <p id="savedSearchStatus" class="saved-search-status">
+                    نمایش آخرین سفارش‌ها
+                </p>
             </div>
 
-            <div id="savedMedicineSearchBox" class="form-group">
-                <label for="savedMedicineSearch">نام دارو</label>
-                <input id="savedMedicineSearch" class="search-input"
-                       type="search" placeholder="نام دارو را وارد کن...">
+            <div id="savedOrders">
+                <p class="empty">در حال دریافت سفارش‌ها...</p>
             </div>
 
-            <div id="savedSupplierSearchBox" class="form-group" hidden>
-                <label for="savedSupplierSearch">نام شرکت پخش</label>
-                <input id="savedSupplierSearch" class="search-input"
-                       type="search" placeholder="نام شرکت پخش را وارد کن...">
-            </div>
-
-            <p id="savedSearchStatus" class="saved-search-status">
-                نمایش آخرین سفارش‌ها
-            </p>
-        </div>
-
-        <div id="savedOrders">
-            <p class="empty">در حال دریافت سفارش‌ها...</p>
         </div>
     </section>
 
@@ -608,7 +704,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://mohamadhassan02.github.io/dr.pharmacy/arianet-config.js?v=14"></script>
-<script src="https://mohamadhassan02.github.io/dr.pharmacy/orders-management.js?v=5"></script>
+<script src="https://mohamadhassan02.github.io/dr.pharmacy/orders-management.js?v=6"></script>
 
 </body>
 </html>
