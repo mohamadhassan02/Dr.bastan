@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -51,15 +52,8 @@
             font-size: 14px;
         }
 
-        button {
-            font-family: inherit;
-            cursor: pointer;
-        }
-
-        button:disabled {
-            opacity: .6;
-            cursor: not-allowed;
-        }
+        button { font-family: inherit; cursor: pointer; }
+        button:disabled { opacity: .6; cursor: not-allowed; }
 
         .secondary-button {
             background: #eef1f5 !important;
@@ -166,9 +160,7 @@
         }
 
         .cart-grid label,
-        .saved-item-grid label {
-            font-size: 11px;
-        }
+        .saved-item-grid label { font-size: 11px; }
 
         .remove-button {
             border: 1px solid #f0caca;
@@ -247,13 +239,8 @@
             transform: rotate(180deg);
         }
 
-        .section-toggle-content[hidden] {
-            display: none !important;
-        }
-
-        .section-toggle-content {
-            padding-top: 5px;
-        }
+        .section-toggle-content[hidden] { display: none !important; }
+        .section-toggle-content { padding-top: 5px; }
 
         .manual-medicine-form {
             padding: 13px;
@@ -263,9 +250,7 @@
             background: #f8fafc;
         }
 
-        .manual-medicine-form .form-group {
-            margin-bottom: 10px;
-        }
+        .manual-medicine-form .form-group { margin-bottom: 10px; }
 
         .manual-add-button {
             width: 100%;
@@ -290,8 +275,9 @@
             display: flex;
             align-items: center;
             justify-content: flex-start;
-            gap: 10px;
+            gap: 9px;
             margin-bottom: 0;
+            flex-wrap: wrap;
         }
 
         .saved-order-heading h3 {
@@ -300,19 +286,19 @@
             font-size: 15px;
         }
 
-        .invoice-toggle {
+        .invoice-toggle,
+        .invoice-edit-button {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 30px;
-            height: 30px;
+            width: 34px;
+            height: 34px;
             flex-shrink: 0;
             border: 1px solid #dfe4ec;
             border-radius: 8px;
             background: #eef1f5;
             color: #192944;
-            font-size: 15px;
-            transition: transform .2s;
+            font-size: 16px;
         }
 
         .invoice-toggle[aria-expanded="true"] {
@@ -327,6 +313,28 @@
 
         .invoice-toggle[aria-expanded="true"] .arrow {
             transform: rotate(180deg);
+        }
+
+        .invoice-edit-button {
+            background: #fff7e8;
+            color: #9a681c;
+            border-color: #ead4a9;
+            font-size: 18px;
+        }
+
+        .invoice-edit-button:hover {
+            background: #ffedca;
+        }
+
+        .invoice-locked-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            background: #eef1f5;
+            font-size: 15px;
         }
 
         .saved-order-content {
@@ -369,7 +377,8 @@
         .item-edit-form[hidden],
         .saved-orders-content[hidden],
         .saved-order-content[hidden],
-        .section-toggle-content[hidden] {
+        .section-toggle-content[hidden],
+        .invoice-editor[hidden] {
             display: none !important;
         }
 
@@ -404,79 +413,39 @@
             line-height: 1.9;
         }
 
-        .saved-item-summary strong {
-            color: #192944;
-        }
+        .saved-item-summary strong { color: #192944; }
 
-        .item-edit-button {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 4px;
-            min-width: 0;
-            width: auto;
-            flex-shrink: 0;
-            padding: 5px 9px;
-            margin: 0;
-            background: #192944 !important;
-            color: #ffffff !important;
-            border: 1px solid #192944 !important;
-            border-radius: 7px;
-            font-family: inherit;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-
-        .item-edit-button:hover {
-            background: #2c4265 !important;
-        }
-
-        .item-edit-button:active {
-            transform: scale(.97);
-        }
-
-        .item-edit-button:focus-visible {
-            outline: 3px solid #c9a45c;
-            outline-offset: 3px;
-        }
-
+        .item-edit-button,
         .item-delete-button {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 4px;
             min-width: 0;
             width: auto;
             flex-shrink: 0;
             padding: 5px 9px;
             margin: 0;
-            background: #fff0f0 !important;
-            color: #c62828 !important;
-            border: 1px solid #efbcbc !important;
             border-radius: 7px;
             font-family: inherit;
             font-size: 11px;
             font-weight: 700;
-            cursor: pointer;
         }
 
-        .item-delete-button:hover {
-            background: #fbdada !important;
+        .item-edit-button {
+            background: #192944 !important;
+            color: white !important;
+            border: 1px solid #192944 !important;
         }
 
-        .item-delete-button:active {
-            transform: scale(.97);
+        .item-delete-button {
+            background: #fff0f0 !important;
+            color: #c62828 !important;
+            border: 1px solid #efbcbc !important;
         }
 
-        .item-delete-button:focus-visible {
-            outline: 3px solid #e57373;
-            outline-offset: 3px;
-        }
-
-        .item-delete-button:disabled {
-            opacity: .6;
-            cursor: not-allowed;
+        .locked-label {
+            color: #8290a5;
+            font-size: 11px;
         }
 
         .item-save-button,
@@ -510,6 +479,34 @@
             flex-wrap: wrap;
         }
 
+        .invoice-editor {
+            margin: 14px 0;
+            padding: 14px;
+            background: #fffdf8;
+            border: 1px solid #ead9b8;
+            border-radius: 11px;
+        }
+
+        .invoice-editor > h4 {
+            margin: 0 0 14px;
+            color: #192944;
+            font-size: 14px;
+        }
+
+        .invoice-add-medicine {
+            margin-top: 16px;
+            padding: 13px;
+            border: 1px solid #e5e9ef;
+            border-radius: 10px;
+            background: #f8fafc;
+        }
+
+        .invoice-add-medicine h4 {
+            margin: 0 0 12px;
+            color: #192944;
+            font-size: 13px;
+        }
+
         .saved-orders-main-toggle {
             display: flex;
             align-items: center;
@@ -535,9 +532,7 @@
             transform: rotate(180deg);
         }
 
-        .saved-orders-content {
-            padding-top: 5px;
-        }
+        .saved-orders-content { padding-top: 5px; }
 
         .modal {
             display: none;
@@ -560,10 +555,7 @@
             padding: 20px;
         }
 
-        .modal-actions {
-            display: flex;
-            gap: 9px;
-        }
+        .modal-actions { display: flex; gap: 9px; }
 
         .modal-actions button {
             flex: 1;
@@ -594,9 +586,7 @@
                 grid-template-columns: 1fr;
             }
 
-            .saved-order-info {
-                grid-template-columns: 1fr;
-            }
+            .saved-order-info { grid-template-columns: 1fr; }
         }
 
         @media (max-width: 420px) {
@@ -694,13 +684,11 @@
                     class="section-toggle"
                     aria-expanded="true"
                     aria-controls="shortageMainContent">
-
                 <span id="shortageMainToggleText">بستن لیست کسری</span>
                 <span class="arrow">▼</span>
             </button>
 
             <div id="shortageMainContent" class="section-toggle-content">
-
                 <input id="shortageSearch"
                        class="search-input"
                        type="search"
@@ -709,12 +697,10 @@
                 <div id="shortageList">
                     <p class="empty">در حال دریافت کسری‌ها...</p>
                 </div>
-
             </div>
         </section>
 
         <section class="panel">
-
             <h2>🛒 سبد سفارش</h2>
 
             <p class="section-description">
@@ -726,11 +712,9 @@
                     class="section-toggle"
                     aria-expanded="false"
                     aria-controls="manualMedicineContent">
-
                 <span id="manualMedicineToggleText">
                     ＋ افزودن دستی دارو به فاکتور
                 </span>
-
                 <span class="arrow">▼</span>
             </button>
 
@@ -739,7 +723,6 @@
                  hidden>
 
                 <div class="manual-medicine-form">
-
                     <p class="section-description">
                         اگر دارویی در لیست کسری نیست، مشخصات آن را وارد کن
                         تا مستقیماً به فاکتور اضافه شود.
@@ -749,56 +732,39 @@
                         <label for="manualMedicineName">
                             نام دارو <span class="required">*</span>
                         </label>
-
-                        <input type="text"
-                               id="manualMedicineName"
+                        <input type="text" id="manualMedicineName"
                                placeholder="نام دارو را وارد کن">
                     </div>
 
                     <div class="form-group">
                         <label for="manualDosage">دوز / قدرت دارو</label>
-
-                        <input type="text"
-                               id="manualDosage"
+                        <input type="text" id="manualDosage"
                                placeholder="مثلاً ۵۰۰ میلی‌گرم">
                     </div>
 
                     <div class="cart-grid">
-
                         <div class="form-group">
                             <label for="manualQuantity">تعداد درخواستی</label>
-
-                            <input type="number"
-                                   id="manualQuantity"
-                                   min="1"
-                                   step="1"
-                                   value="1">
+                            <input type="number" id="manualQuantity"
+                                   min="1" step="1" value="1">
                         </div>
 
                         <div class="form-group">
                             <label for="manualOfferQuantity">تعداد آفر</label>
-
-                            <input type="number"
-                                   id="manualOfferQuantity"
-                                   min="0"
-                                   step="1"
-                                   value="0">
+                            <input type="number" id="manualOfferQuantity"
+                                   min="0" step="1" value="0">
                         </div>
-
                     </div>
 
                     <div class="form-group">
                         <label for="manualExpiryDate">تاریخ انقضا</label>
-
                         <input type="date" id="manualExpiryDate">
                     </div>
 
-                    <button type="button"
-                            id="addManualMedicineBtn"
+                    <button type="button" id="addManualMedicineBtn"
                             class="manual-add-button">
                         ＋ افزودن دارو به فاکتور
                     </button>
-
                 </div>
             </div>
 
@@ -811,18 +777,16 @@
                     ثبت نهایی سفارش
                 </button>
             </div>
-
         </section>
 
     </div>
 
     <section class="panel" style="margin-top:20px">
-
         <h2>📦 سفارش‌های ثبت‌شده</h2>
 
         <p class="section-description">
             سفارش‌ها را بر اساس نام دارو، نام شرکت پخش یا هر دو جستجو کن.
-            برای ویرایش یا حذف هر قلم، دکمه مربوط به همان دارو را بزن.
+            برای ویرایش فاکتور، آیکون مداد کنار عنوان آن را انتخاب کن.
         </p>
 
         <button type="button"
@@ -830,7 +794,6 @@
                 class="saved-orders-main-toggle"
                 aria-expanded="false"
                 aria-controls="savedOrdersMainContent">
-
             <span id="savedOrdersMainToggleText">نمایش سفارش‌ها</span>
             <span class="arrow">▼</span>
         </button>
@@ -840,10 +803,8 @@
              hidden>
 
             <div class="saved-search-box">
-
                 <div class="form-group">
                     <label for="savedSearchMode">نوع جستجو</label>
-
                     <select id="savedSearchMode">
                         <option value="medicine">فقط نام دارو</option>
                         <option value="supplier">فقط نام شرکت</option>
@@ -853,7 +814,6 @@
 
                 <div id="savedMedicineSearchBox" class="form-group">
                     <label for="savedMedicineSearch">نام دارو</label>
-
                     <input id="savedMedicineSearch"
                            class="search-input"
                            type="search"
@@ -863,9 +823,7 @@
                 <div id="savedSupplierSearchBox"
                      class="form-group"
                      hidden>
-
                     <label for="savedSupplierSearch">نام شرکت پخش</label>
-
                     <input id="savedSupplierSearch"
                            class="search-input"
                            type="search"
@@ -875,27 +833,22 @@
                 <p id="savedSearchStatus" class="saved-search-status">
                     نمایش آخرین سفارش‌ها
                 </p>
-
             </div>
 
             <div id="savedOrders">
                 <p class="empty">در حال دریافت سفارش‌ها...</p>
             </div>
-
         </div>
     </section>
 
 </main>
 
 <div class="modal" id="supplierModal">
-
     <div class="modal-content">
-
         <h2>افزودن شرکت پخش</h2>
 
         <div class="form-group">
             <label for="newSupplierName">نام شرکت</label>
-
             <input id="newSupplierName"
                    type="text"
                    maxlength="150"
@@ -903,21 +856,14 @@
         </div>
 
         <div class="modal-actions">
-
-            <button type="button"
-                    class="save"
-                    id="saveSupplierBtn">
+            <button type="button" class="save" id="saveSupplierBtn">
                 ذخیره شرکت
             </button>
 
-            <button type="button"
-                    class="cancel"
-                    id="closeSupplierBtn">
+            <button type="button" class="cancel" id="closeSupplierBtn">
                 انصراف
             </button>
-
         </div>
-
     </div>
 </div>
 
@@ -925,8 +871,7 @@
 
 <script src="https://mohamadhassan02.github.io/dr.pharmacy/arianet-config.js?v=14"></script>
 
-<!-- نسخه جدید فایل JavaScript -->
-<script src="https://mohamadhassan02.github.io/dr.pharmacy/orders-management.js?v=9"></script>
+<script src="https://mohamadhassan02.github.io/dr.pharmacy/orders-management.js?v=10"></script>
 
 </body>
 </html>
