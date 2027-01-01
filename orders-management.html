@@ -1,11 +1,10 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#192944">
-    <title>مدیریت سفارش‌ها | Dr.pharmacy</title>
+    <title>ثبت سفارش دارو | Dr.pharmacy</title>
 
     <link rel="stylesheet"
           href="https://mohamadhassan02.github.io/dr.pharmacy/tasks.css?v=14">
@@ -15,46 +14,20 @@
 
         body { font-family: inherit; }
 
-        .summary {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 10px;
-            margin-bottom: 20px;
-        }
-
-        .summary-card {
-            background: white;
-            border: 1px solid #e8ebf1;
-            border-radius: 12px;
-            padding: 14px 6px;
-            text-align: center;
-        }
-
-        .summary-card span { font-size: 21px; }
-        .summary-card p {
-            color: #8290a5;
-            font-size: 11px;
-            margin: 7px 0;
-        }
-        .summary-card strong {
-            color: #192944;
-            font-size: 21px;
-        }
-
         .connection-status {
-            padding: 13px;
-            margin-bottom: 18px;
+            padding: 12px;
+            margin-bottom: 16px;
             border-radius: 10px;
             background: #f3f5f8;
-            color: #192944;
             text-align: center;
             font-size: 13px;
         }
 
-        .form-grid {
+        .supplier-area {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
+            grid-template-columns: 1fr auto;
+            gap: 10px;
+            align-items: end;
         }
 
         .form-group { margin-bottom: 14px; }
@@ -69,11 +42,9 @@
 
         .form-group input,
         .form-group select,
-        .form-group textarea,
-        .search-box input,
-        .search-box select {
+        .form-group textarea {
             width: 100%;
-            padding: 12px;
+            padding: 11px;
             border: 1px solid #dfe4ec;
             border-radius: 9px;
             background: white;
@@ -81,21 +52,9 @@
             font-size: 14px;
         }
 
-        .form-group textarea {
-            min-height: 75px;
-            resize: vertical;
-        }
-
-        .form-actions,
-        .card-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 9px;
-        }
-
-        .form-actions button {
-            flex: 1;
-            min-width: 120px;
+        button {
+            font-family: inherit;
+            cursor: pointer;
         }
 
         .secondary-button {
@@ -104,83 +63,130 @@
             border: 1px solid #dfe4ec !important;
         }
 
-        .search-box {
+        .layout {
             display: grid;
-            grid-template-columns: 1fr 200px;
-            gap: 10px;
-            margin-bottom: 16px;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            align-items: start;
         }
 
-        .order-card {
+        .panel {
+            min-width: 0;
+        }
+
+        .section-description {
+            color: #8290a5;
+            font-size: 12px;
+            line-height: 1.8;
+            margin: 5px 0 14px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid #dfe4ec;
+            border-radius: 9px;
+            margin-bottom: 12px;
+            font-family: inherit;
+        }
+
+        .medicine-card {
             background: #fbfcfe;
             border: 1px solid #e8ebf1;
             border-right: 4px solid #c9a45c;
-            border-radius: 13px;
-            padding: 16px;
-            margin-bottom: 13px;
+            border-radius: 11px;
+            padding: 13px;
+            margin-bottom: 10px;
+            cursor: grab;
         }
 
-        .order-card h3 {
-            margin: 0 0 10px;
+        .medicine-card h3 {
+            margin: 0 0 8px;
+            font-size: 14px;
             color: #192944;
-            font-size: 16px;
         }
 
-        .order-card p {
+        .medicine-card p {
+            margin: 5px 0;
             color: #65748b;
             font-size: 12px;
-            margin: 7px 0;
             line-height: 1.8;
         }
 
-        .order-meta {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 7px;
-            margin: 10px 0;
-        }
-
-        .order-meta span {
-            background: #eef1f5;
-            color: #526178;
-            padding: 5px 9px;
-            border-radius: 20px;
-            font-size: 11px;
-        }
-
-        .status-badge {
-            display: inline-block;
-            padding: 5px 10px;
-            border-radius: 20px;
-            background: #fff1d6;
-            color: #986d20;
-            font-size: 11px;
-        }
-
-        .status-badge.completed {
-            background: #e7f5ef;
-            color: #23876a;
-        }
-
-        .status-badge.cancelled {
-            background: #fdeaea;
-            color: #b33a3a;
-        }
-
-        .card-actions { margin-top: 13px; }
-
-        .card-actions button {
-            padding: 9px 12px;
-            border: 1px solid #e1e6ee;
+        .medicine-card button {
+            margin-top: 8px;
+            padding: 8px 12px;
+            border: 0;
             border-radius: 8px;
-            background: white;
-            color: #192944;
-            font-family: inherit;
+            background: #192944;
+            color: white;
             font-size: 12px;
-            cursor: pointer;
         }
 
-        .card-actions .delete-button { color: #b33a3a; }
+        .cart {
+            min-height: 150px;
+            border: 2px dashed #cbd3df;
+            border-radius: 12px;
+            padding: 12px;
+            background: #fafbfd;
+        }
+
+        .cart.drag-over {
+            border-color: #23876a;
+            background: #f0faf5;
+        }
+
+        .cart-item {
+            background: white;
+            border: 1px solid #e5e9ef;
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+
+        .cart-item h3 {
+            margin: 0 0 12px;
+            color: #192944;
+            font-size: 14px;
+        }
+
+        .cart-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 9px;
+        }
+
+        .cart-grid .form-group {
+            margin-bottom: 8px;
+        }
+
+        .cart-grid label {
+            font-size: 11px;
+        }
+
+        .remove-button {
+            border: 1px solid #f0caca;
+            background: #fff2f2;
+            color: #b33a3a;
+            border-radius: 8px;
+            padding: 8px 11px;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+
+        .save-area {
+            margin-top: 14px;
+        }
+
+        .save-area button {
+            width: 100%;
+            padding: 13px;
+            border: 0;
+            border-radius: 9px;
+            background: #192944;
+            color: white;
+            font-size: 14px;
+        }
 
         .empty {
             text-align: center;
@@ -189,25 +195,58 @@
             font-size: 13px;
         }
 
-        .section-description {
-            color: #8290a5;
-            font-size: 12px;
-            line-height: 1.8;
-            margin: 5px 0 16px;
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,.45);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+        }
+
+        .modal.show { display: flex; }
+
+        .modal-content {
+            width: 100%;
+            max-width: 400px;
+            background: white;
+            border-radius: 14px;
+            padding: 20px;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 9px;
+        }
+
+        .modal-actions button {
+            flex: 1;
+            padding: 11px;
+            border: 0;
+            border-radius: 8px;
+        }
+
+        .modal-actions .save {
+            background: #192944;
+            color: white;
+        }
+
+        .modal-actions .cancel {
+            background: #eef1f5;
+            color: #192944;
         }
 
         .required { color: #c33; }
 
-        @media (max-width: 520px) {
-            .summary { gap: 6px; }
-            .summary-card { padding: 12px 4px; }
-            .summary-card p { font-size: 10px; }
-            .summary-card strong { font-size: 18px; }
+        @media (max-width: 760px) {
+            .layout { grid-template-columns: 1fr; }
+        }
 
-            .form-grid,
-            .search-box {
-                grid-template-columns: 1fr;
-            }
+        @media (max-width: 420px) {
+            .supplier-area { grid-template-columns: 1fr; }
+            .cart-grid { grid-template-columns: 1fr 1fr; }
         }
     </style>
 </head>
@@ -216,157 +255,125 @@
 
 <header class="topbar">
     <div>
-        <h1>مدیریت سفارش‌ها</h1>
-        <p>ثبت و پیگیری سفارش‌های داروخانه</p>
+        <h1>ثبت سفارش دارو</h1>
+        <p>انتخاب داروهای کسری و ثبت سفارش از شرکت پخش</p>
     </div>
 
-    <a href="https://mohamadhassan02.github.io/dr.pharmacy/dashboard.html"
-       class="back">
-        بازگشت به داشبورد
-    </a>
+    <a href="dashboard.html" class="back">بازگشت به داشبورد</a>
 </header>
 
 <main class="container">
 
     <section class="welcome">
-        <h2>🛒 سفارش‌های داروخانه</h2>
-        <p>سفارش‌های دارویی را ثبت و وضعیت آن‌ها را مدیریت کن.</p>
+        <h2>🛒 سفارش جدید</h2>
+        <p>شرکت پخش را انتخاب کن و داروهای موردنیاز را به سبد سفارش اضافه کن.</p>
     </section>
 
     <div id="connectionStatus" class="connection-status">
         در حال اتصال...
     </div>
 
-    <section class="summary">
-        <div class="summary-card">
-            <span>📋</span>
-            <p>کل سفارش‌ها</p>
-            <strong id="totalCount">۰</strong>
-        </div>
-
-        <div class="summary-card">
-            <span>⏳</span>
-            <p>در انتظار</p>
-            <strong id="waitingCount">۰</strong>
-        </div>
-
-        <div class="summary-card">
-            <span>📦</span>
-            <p>تکمیل‌شده</p>
-            <strong id="completedCount">۰</strong>
-        </div>
-    </section>
-
     <section class="panel">
-        <h2 id="formTitle">➕ ثبت سفارش جدید</h2>
+        <h2>🏢 شرکت پخش</h2>
 
-        <p class="section-description">
-            اطلاعات سفارش را وارد کن. فاکتور در مرحله بعد به سفارش متصل خواهد شد.
-        </p>
-
-        <form id="orderForm">
-
-            <input type="hidden" id="orderId">
-
+        <div class="supplier-area">
             <div class="form-group">
-                <label for="medicineName">
-                    نام دارو <span class="required">*</span>
+                <label for="supplierSelect">
+                    انتخاب شرکت پخش <span class="required">*</span>
                 </label>
-                <input id="medicineName"
-                       type="text"
-                       maxlength="150"
-                       required
-                       placeholder="نام دارو">
-            </div>
-
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="quantity">
-                        تعداد سفارش <span class="required">*</span>
-                    </label>
-                    <input id="quantity"
-                           type="number"
-                           min="1"
-                           step="1"
-                           value="1"
-                           required>
-                </div>
-
-                <div class="form-group">
-                    <label for="currentStock">موجودی فعلی</label>
-                    <input id="currentStock"
-                           type="number"
-                           min="0"
-                           step="1"
-                           value="0">
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label for="supplier">تأمین‌کننده</label>
-                <input id="supplier"
-                       type="text"
-                       maxlength="150"
-                       placeholder="نام شرکت یا پخش">
-            </div>
-
-            <div class="form-group">
-                <label for="status">وضعیت سفارش</label>
-                <select id="status">
-                    <option value="pending">در انتظار</option>
-                    <option value="ordered">سفارش داده شده</option>
-                    <option value="completed">تکمیل‌شده</option>
-                    <option value="cancelled">لغوشده</option>
+                <select id="supplierSelect">
+                    <option value="">در حال دریافت شرکت‌ها...</option>
                 </select>
             </div>
 
-            <div class="form-actions">
-                <button type="submit" id="saveOrderBtn">
-                    ثبت سفارش
-                </button>
-
-                <button type="button"
-                        id="cancelEditBtn"
-                        class="secondary-button"
-                        hidden>
-                    انصراف
-                </button>
-            </div>
-
-        </form>
-    </section>
-
-    <section class="panel">
-        <h2>📋 فهرست سفارش‌ها</h2>
-
-        <p class="section-description">
-            سفارش‌ها را جست‌وجو، ویرایش یا حذف کن.
-        </p>
-
-        <div class="search-box">
-            <input id="searchInput"
-                   type="search"
-                   placeholder="جست‌وجوی نام دارو یا تأمین‌کننده">
-
-            <select id="statusFilter">
-                <option value="all">همه وضعیت‌ها</option>
-                <option value="pending">در انتظار</option>
-                <option value="ordered">سفارش داده شده</option>
-                <option value="completed">تکمیل‌شده</option>
-                <option value="cancelled">لغوشده</option>
-            </select>
+            <button type="button" id="addSupplierBtn" class="secondary-button">
+                ＋ افزودن شرکت جدید
+            </button>
         </div>
 
-        <div id="orderList">
+        <div class="form-group">
+            <label for="orderNotes">توضیحات سفارش (اختیاری)</label>
+            <textarea id="orderNotes" rows="2"
+                      placeholder="توضیحات سفارش..."></textarea>
+        </div>
+    </section>
+
+    <div class="layout">
+
+        <section class="panel">
+            <h2>📋 لیست کسری داروها</h2>
+            <p class="section-description">
+                دارو را انتخاب کن یا به سمت سبد سفارش بکش.
+            </p>
+
+            <input id="shortageSearch"
+                   class="search-input"
+                   type="search"
+                   placeholder="جست‌وجوی نام دارو...">
+
+            <div id="shortageList">
+                <p class="empty">در حال دریافت کسری‌ها...</p>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>🛒 سبد سفارش</h2>
+            <p class="section-description">
+                تعداد، آفر و تاریخ انقضای هر دارو را وارد کن.
+            </p>
+
+            <div id="orderCart" class="cart">
+                <p class="empty">هنوز دارویی به سفارش اضافه نشده است.</p>
+            </div>
+
+            <div class="save-area">
+                <button type="button" id="saveOrderBtn">
+                    ثبت نهایی سفارش
+                </button>
+            </div>
+        </section>
+
+    </div>
+
+    <section class="panel" style="margin-top:20px">
+        <h2>📦 سفارش‌های ثبت‌شده</h2>
+        <p class="section-description">
+            سفارش‌های قبلی این صفحه را مشاهده کن.
+        </p>
+        <div id="savedOrders">
             <p class="empty">در حال دریافت سفارش‌ها...</p>
         </div>
     </section>
 
 </main>
 
+<!-- پنجره افزودن شرکت پخش -->
+<div class="modal" id="supplierModal">
+    <div class="modal-content">
+        <h2>افزودن شرکت پخش</h2>
+
+        <div class="form-group">
+            <label for="newSupplierName">نام شرکت</label>
+            <input id="newSupplierName"
+                   type="text"
+                   maxlength="150"
+                   placeholder="نام شرکت پخش">
+        </div>
+
+        <div class="modal-actions">
+            <button type="button" class="save" id="saveSupplierBtn">
+                ذخیره شرکت
+            </button>
+            <button type="button" class="cancel" id="closeSupplierBtn">
+                انصراف
+            </button>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://mohamadhassan02.github.io/dr.pharmacy/arianet-config.js?v=14"></script>
-<script src="https://mohamadhassan02.github.io/dr.pharmacy/orders-management.js?v=1"></script>
+<script src="https://mohamadhassan02.github.io/dr.pharmacy/orders-management.js?v=2"></script>
 
 </body>
 </html>
