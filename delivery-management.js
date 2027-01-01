@@ -21,9 +21,127 @@ let confirmingItems = new Set();
 let editingInvoices = new Set();
 let deletingInvoices = new Set();
 
-// تأیید موقت اقلام فاکتورهای دریافتی
-// کلید این مجموعه شناسه قلم سفارش است.
 let pendingConfirmedItems = new Set();
+
+/* =====================================================
+   استایل اجباری دکمه‌های تأیید و ویرایش
+===================================================== */
+
+function injectDeliveryStyles() {
+    if (document.getElementById("delivery-force-styles")) return;
+
+    const style = document.createElement("style");
+    style.id = "delivery-force-styles";
+
+    style.textContent = `
+        #ordersList .medicine-row {
+            display: block !important;
+            width: 100% !important;
+            padding: 15px !important;
+            margin: 12px 0 !important;
+            background: #fff !important;
+            border: 1px solid #e1e6ee !important;
+            border-radius: 12px !important;
+            overflow: visible !important;
+            box-sizing: border-box !important;
+        }
+
+        #ordersList .medicine-check-row {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 12px !important;
+            width: 100% !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+
+        #ordersList .medicine-check-info {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 8px !important;
+        }
+
+        #ordersList .medicine-actions {
+            display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 10px !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            overflow: visible !important;
+        }
+
+        #ordersList .edit-medicine-btn,
+        #ordersList .confirm-medicine-btn {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            position: relative !important;
+            width: auto !important;
+            min-width: 44px !important;
+            min-height: 40px !important;
+            padding: 8px 14px !important;
+            border-radius: 9px !important;
+            cursor: pointer !important;
+            font-family: inherit !important;
+            font-size: 13px !important;
+            font-weight: 700 !important;
+            z-index: 2 !important;
+            flex-shrink: 0 !important;
+        }
+
+        #ordersList .edit-medicine-btn {
+            background: #edf1f7 !important;
+            color: #263b59 !important;
+            border: 1px solid #dce3ed !important;
+        }
+
+        #ordersList .confirm-medicine-btn {
+            min-width: 105px !important;
+            background: #1769aa !important;
+            color: #fff !important;
+            border: 1px solid #1769aa !important;
+        }
+
+        #ordersList .confirm-medicine-btn.confirmed {
+            background: #23876a !important;
+            border-color: #23876a !important;
+            color: #fff !important;
+        }
+
+        #ordersList .medicine-editor.hidden {
+            display: none !important;
+        }
+
+        #ordersList .medicine-editor:not(.hidden) {
+            display: block !important;
+            visibility: visible !important;
+        }
+
+        @media(max-width:600px) {
+            #ordersList .medicine-check-row {
+                align-items: flex-start !important;
+                flex-direction: column !important;
+            }
+
+            #ordersList .medicine-actions {
+                width: 100% !important;
+            }
+
+            #ordersList .confirm-medicine-btn {
+                flex: 1 !important;
+            }
+        }
+    `;
+
+    document.head.appendChild(style);
+}
 
 /* =====================================================
    توابع عمومی
@@ -509,13 +627,11 @@ function renderMedicineStatus(item) {
 
 /* =====================================================
    نمایش هر قلم سفارش
-   مداد و تأیید دو دکمه مستقل هستند.
 ===================================================== */
 
 function renderMedicineItem(item) {
     const id = Number(item.id);
     const remaining = toNumber(item.remaining);
-
     const isConfirmed = pendingConfirmedItems.has(id);
 
     return `
@@ -544,7 +660,6 @@ function renderMedicineItem(item) {
 
             <div class="medicine-actions">
 
-                <!-- دکمه مداد: فقط باز و بسته کردن ویرایش -->
                 <button
                     type="button"
                     class="edit-medicine-btn"
@@ -554,7 +669,6 @@ function renderMedicineItem(item) {
                     ✎
                 </button>
 
-                <!-- دکمه تأیید: مستقل از مداد -->
                 <button
                     type="button"
                     class="confirm-medicine-btn ${isConfirmed ? "confirmed" : ""}"
@@ -566,7 +680,6 @@ function renderMedicineItem(item) {
             </div>
         </div>
 
-        <!-- بخش ویرایش فقط با کلیک روی مداد باز می‌شود -->
         <div class="medicine-editor hidden" data-editor="${id}">
 
             <p class="medicine-editor-title">
@@ -783,11 +896,10 @@ function updateMedicinePreview(card, itemId) {
 
 /* =====================================================
    تأیید مستقل هر قلم
-   این تأیید قبل از ثبت نهایی در حافظه صفحه نگهداری می‌شود.
-   هنگام ثبت نهایی در pharmacy_delivery_items ذخیره می‌شود.
+   بدون بازسازی کل فاکتور
 ===================================================== */
 
-async function toggleMedicineConfirmation(itemId, button) {
+function toggleMedicineConfirmation(itemId, button) {
     const id = Number(itemId);
 
     if (confirmingItems.has(id)) return;
@@ -805,36 +917,69 @@ async function toggleMedicineConfirmation(itemId, button) {
         return;
     }
 
-    const isCurrentlyConfirmed = pendingConfirmedItems.has(id);
+    const isConfirmed = pendingConfirmedItems.has(id);
 
-    if (isCurrentlyConfirmed) {
-        const accepted = confirm(
-            `آیا تأیید داروی «${medicine.medicine_name}» لغو شود؟`
-        );
+    const accepted = confirm(
+        isConfirmed
+            ? `آیا تأیید داروی «${medicine.medicine_name}» لغو شود؟`
+            : `آیا اطلاعات داروی «${medicine.medicine_name}» را بررسی و تأیید می‌کنی؟`
+    );
 
-        if (!accepted) return;
-
-        pendingConfirmedItems.delete(id);
-
-    } else {
-        const accepted = confirm(
-            `آیا اطلاعات داروی «${medicine.medicine_name}» را بررسی و تأیید می‌کنی؟`
-        );
-
-        if (!accepted) return;
-
-        pendingConfirmedItems.add(id);
-    }
+    if (!accepted) return;
 
     confirmingItems.add(id);
 
     try {
-        renderOrders();
+        if (isConfirmed) {
+            pendingConfirmedItems.delete(id);
+        } else {
+            pendingConfirmedItems.add(id);
+        }
+
+        const nowConfirmed = pendingConfirmedItems.has(id);
+        const card = button.closest("[data-order-id]");
+
+        button.classList.toggle("confirmed", nowConfirmed);
+        button.textContent = nowConfirmed
+            ? "✓ تأیید شد"
+            : "✓ تأیید";
+
+        button.style.setProperty("display", "inline-flex", "important");
+        button.style.setProperty("visibility", "visible", "important");
+        button.style.setProperty("opacity", "1", "important");
+
+        const status = card?.querySelector(
+            `[data-confirm-status="${id}"]`
+        );
+
+        if (status) {
+            status.className = nowConfirmed
+                ? "tag success"
+                : "tag warning";
+
+            status.textContent = nowConfirmed
+                ? "✓ این قلم تأیید شده"
+                : "تأیید نشده";
+        }
+
+        const summary = card?.querySelector(".order-details summary");
+
+        if (summary) {
+            const confirmedCount = order.items.filter(item =>
+                pendingConfirmedItems.has(Number(item.id))
+            ).length;
+
+            summary.textContent =
+                `مشاهده اقلام و بررسی فاکتور ` +
+                `(${number(confirmedCount)} از ${number(order.items.length)} قلم تأیید شده)`;
+        }
+
         showMessage(
-            pendingConfirmedItems.has(id)
-                ? "دارو تأیید شد. تأیید نهایی هنگام ثبت فاکتور در دیتابیس ذخیره می‌شود."
+            nowConfirmed
+                ? "دارو تأیید شد."
                 : "تأیید دارو لغو شد."
         );
+
     } finally {
         confirmingItems.delete(id);
     }
@@ -873,7 +1018,6 @@ async function saveDelivery(orderId, button) {
     for (const item of order.items) {
         const itemId = Number(item.id);
 
-        // تأیید مستقل تمام اقلام اجباری است.
         if (!pendingConfirmedItems.has(itemId)) {
             alert(
                 `داروی «${item.medicine_name}» هنوز تأیید نشده است.\n` +
@@ -959,7 +1103,6 @@ async function saveDelivery(orderId, button) {
             `[data-delivery-notes="${id}"]`
         )?.value.trim() || null;
 
-        // ایجاد سربرگ به صورت پیش‌نویس
         const headerResult = await db
             .from("pharmacy_deliveries")
             .insert({
@@ -977,7 +1120,6 @@ async function saveDelivery(orderId, button) {
 
         deliveryId = headerResult.data.id;
 
-        // تمام اقلام ثبت می‌شوند؛ حتی قلمی که تحویل آن صفر است.
         const payload = deliveryItems.map(row => ({
             delivery_id: deliveryId,
             pharmacy_id: pharmacyId,
@@ -998,7 +1140,6 @@ async function saveDelivery(orderId, button) {
 
         itemsInserted = true;
 
-        // نهایی‌سازی سربرگ
         const finalizeResult = await db
             .from("pharmacy_deliveries")
             .update({
@@ -1017,7 +1158,6 @@ async function saveDelivery(orderId, button) {
             );
         }
 
-        // پاک‌کردن تأییدهای موقت پس از ثبت موفق
         for (const row of deliveryItems) {
             pendingConfirmedItems.delete(Number(row.item.id));
         }
@@ -1323,7 +1463,6 @@ async function saveRegisteredInvoiceItem(invoiceId, itemId, button) {
         return;
     }
 
-    // مجموع سایر تحویل‌ها، بدون احتساب همین رکورد
     const otherRows = await db
         .from("pharmacy_delivery_items")
         .select("id,received_quantity,offer_received_quantity")
@@ -1628,18 +1767,15 @@ function setupEvents() {
         }
     });
 
-    // جستجوی فاکتورهای دریافتی
     $("searchInput").addEventListener("input", renderOrders);
 
     $("statusFilter").addEventListener("change", renderOrders);
 
-    // جستجوی مستقل فاکتورهای ثبت‌شده
     $("registeredSearchInput").addEventListener(
         "input",
         renderRegisteredInvoices
     );
 
-    // فیلترهای آماری
     document.querySelectorAll("[data-filter]").forEach(button => {
         button.addEventListener("click", () => {
             activeFilter = button.dataset.filter;
@@ -1657,7 +1793,6 @@ function setupEvents() {
 
     $("ordersList").addEventListener("click", event => {
 
-        // دکمه تأیید مستقل
         const confirmButton = event.target.closest(
             "[data-confirm-item]"
         );
@@ -1670,7 +1805,6 @@ function setupEvents() {
             return;
         }
 
-        // دکمه مداد مستقل
         const editButton = event.target.closest(
             "[data-toggle-editor]"
         );
@@ -1699,7 +1833,6 @@ function setupEvents() {
             return;
         }
 
-        // ثبت نهایی فاکتور
         const saveButton = event.target.closest(
             "[data-save-delivery]"
         );
@@ -1735,7 +1868,6 @@ function setupEvents() {
 
         updateMedicinePreview(card, itemId);
 
-        // به‌روزرسانی وضعیت تأیید بدون بستن بخش ویرایش
         const confirmButton = card.querySelector(
             `[data-confirm-item="${itemId}"]`
         );
@@ -1747,11 +1879,34 @@ function setupEvents() {
         if (confirmButton) {
             confirmButton.classList.remove("confirmed");
             confirmButton.textContent = "✓ تأیید";
+            confirmButton.style.setProperty(
+                "display",
+                "inline-flex",
+                "important"
+            );
+            confirmButton.style.setProperty(
+                "visibility",
+                "visible",
+                "important"
+            );
         }
 
         if (status) {
             status.className = "tag warning";
             status.textContent = "تأیید نشده";
+        }
+
+        const order = getOrderById(card.dataset.orderId);
+        const summary = card.querySelector(".order-details summary");
+
+        if (order && summary) {
+            const confirmedCount = order.items.filter(item =>
+                pendingConfirmedItems.has(Number(item.id))
+            ).length;
+
+            summary.textContent =
+                `مشاهده اقلام و بررسی فاکتور ` +
+                `(${number(confirmedCount)} از ${number(order.items.length)} قلم تأیید شده)`;
         }
     });
 
@@ -1811,6 +1966,8 @@ function setupEvents() {
 
 async function init() {
     try {
+        injectDeliveryStyles();
+
         if (!CONFIG?.url || !CONFIG?.anonKey) {
             throw new Error("تنظیمات اتصال آریانِت پیدا نشد.");
         }
