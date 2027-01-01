@@ -15,6 +15,7 @@ let orders = [];
 let deliveryHistory = [];
 let activeFilter = "pending";
 let savingOrders = new Set();
+let confirmingItems = new Set();
 
 function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -77,6 +78,7 @@ function getTodayOrderIds() {
     return new Set(
         deliveryHistory
             .filter(item =>
+                item.delivered_at &&
                 new Date(item.delivered_at).toDateString() === today
             )
             .map(item => Number(item.purchase_order_id))
@@ -159,7 +161,7 @@ async function loadOrders() {
                         received: 0,
                         offer: 0,
                         latestExpiry: null,
-                        latestExpiryTime: 0
+                        latestExpiryTime: -1
                     };
                 }
 
@@ -197,12 +199,11 @@ async function loadOrders() {
 
             return {
                 ...item,
+                is_confirmed: item.is_confirmed === true,
                 received_total: total.received,
                 offer_total: total.offer,
                 total_delivered: receivedTotal,
                 remaining,
-                // تاریخ آخرین محموله ثبت‌شده، در صورت وجود،
-                // برای نمایش تاریخ انقضا استفاده می‌شود.
                 display_expiry_date:
                     total.latestExpiry || item.expiry_date || null,
                 item_status: remaining === 0
@@ -314,6 +315,7 @@ function renderStats() {
     const today = new Date().toDateString();
 
     const todayCount = deliveryHistory.filter(item =>
+        item.delivered_at &&
         new Date(item.delivered_at).toDateString() === today
     ).length;
 
@@ -376,11 +378,21 @@ function renderMedicineStatus(item) {
         `;
     }
 
+    if (received > 0) {
+        return `
+            <span class="medicine-check-status"
+                data-item-status="${Number(item.id)}">
+                <span class="status-icon">◷</span>
+                تحویل ناقص؛ مانده ${number(remaining)} عدد
+            </span>
+        `;
+    }
+
     return `
         <span class="medicine-check-status"
             data-item-status="${Number(item.id)}">
-            <span class="status-icon">✎</span>
-            باقی‌مانده ${number(remaining)} عدد
+            <span class="status-icon">◷</span>
+            در انتظار تحویل؛ ${number(remaining)} عدد
         </span>
     `;
 }
@@ -389,9 +401,14 @@ function renderMedicineStatus(item) {
 function renderMedicineItem(item) {
     const itemId = Number(item.id);
     const ordered = toNumber(item.quantity);
-    const totalReceived = toNumber(item.total_delivered);
-    const remaining = Math.max(0, ordered - totalReceived);
+    const remaining = Math.max(
+        0,
+        ordered - toNumber(item.total_delivered)
+    );
+
     const isComplete = remaining === 0;
+    const isConfirmed = item.is_confirmed === true;
+    const isConfirming = confirmingItems.has(itemId);
 
     return `
         <div class="medicine-row"
@@ -410,17 +427,41 @@ function renderMedicineItem(item) {
             <div class="medicine-check-row">
                 <div class="medicine-check-info">
                     ${renderMedicineStatus(item)}
+
+                    ${isConfirmed ? `
+                        <span class="tag success">
+                            ✓ دارو تأیید شده
+                        </span>
+                    ` : `
+                        <span class="tag warning">
+                            تأیید نشده
+                        </span>
+                    `}
                 </div>
 
-                ${!isComplete ? `
+                <div class="medicine-actions">
+                    ${!isComplete ? `
+                        <button type="button"
+                            class="edit-medicine-btn"
+                            data-toggle-editor="${itemId}"
+                            aria-label="ویرایش مقدار تحویل"
+                            title="ویرایش مقدار تحویل">
+                            ✎
+                        </button>
+                    ` : ""}
+
                     <button type="button"
-                        class="edit-medicine-btn"
-                        data-toggle-editor="${itemId}"
-                        aria-label="ویرایش مقدار تحویل"
-                        title="ویرایش مقدار تحویل">
-                        ✎
+                        class="confirm-medicine-btn ${isConfirmed ? "confirmed" : ""}"
+                        data-confirm-item="${itemId}"
+                        ${isConfirming ? "disabled" : ""}
+                        title="${isConfirmed ? "لغو تأیید دارو" : "تأیید دارو"}">
+                        ${isConfirming
+                            ? "..."
+                            : isConfirmed
+                                ? "✓ تأیید شد"
+                                : "✓ تأیید"}
                     </button>
-                ` : ""}
+                </div>
             </div>
 
             ${!isComplete ? `
@@ -475,7 +516,6 @@ function renderMedicineItem(item) {
                             مقدار واقعی دریافتی این قلم را بررسی و تأیید می‌کنم.
                         </span>
                     </label>
-
                 </div>
             ` : `
                 <p class="tag success" style="margin-top:12px">
@@ -530,7 +570,7 @@ function renderOrders() {
 
                 <div class="progress-track">
                     <div class="progress-fill"
-                        style="width:${order.delivery_progress}%"></div>
+                        style="width:${Math.max(0, Math.min(100, order.delivery_progress))}%"></div>
                 </div>
 
                 <p class="muted">
@@ -559,7 +599,7 @@ function renderOrders() {
 
                             <p class="muted">
                                 فقط اقلامی ثبت می‌شوند که تعداد دریافتی آن‌ها
-                                را وارد کرده و تأیید کرده باشید.
+                                را وارد کرده و تأیید مرحله تحویل را فعال کرده باشید.
                             </p>
 
                             <button type="button"
@@ -613,8 +653,8 @@ function updateMedicinePreview(card, itemId) {
 
     if (!normalInput || !offerInput || !preview) return;
 
-    const normal = toNumber(normalInput.value);
-    const offer = toNumber(offerInput.value);
+    const normal = Number(normalInput.value || 0);
+    const offer = Number(offerInput.value || 0);
     const currentStage = normal + offer;
 
     const previousTotal = toNumber(medicine.total_delivered);
@@ -664,22 +704,102 @@ function updateMedicinePreview(card, itemId) {
 
             if (currentStage > 0 && confirmed && !invalid) {
                 status.innerHTML = `
-                    <span class="status-icon">✎</span>
+                    <span class="status-icon">✓</span>
                     تحویل این مرحله تأیید شد؛
                     مانده ${number(Math.max(0, ordered - finalTotal))}
                 `;
             } else if (complete && !confirmed) {
                 status.innerHTML = `
-                    <span class="status-icon">✎</span>
-                    آماده تکمیل؛ منتظر تأیید
+                    <span class="status-icon">◷</span>
+                    آماده تکمیل؛ منتظر تأیید مرحله
                 `;
             } else {
                 status.innerHTML = `
-                    <span class="status-icon">✎</span>
+                    <span class="status-icon">◷</span>
                     باقی‌مانده ${number(Math.max(0, ordered - finalTotal))}
                 `;
             }
         }
+    }
+}
+
+// تأیید یا لغو تأیید مستقل یک دارو در دیتابیس
+async function toggleMedicineConfirmation(itemId, button) {
+    const numericItemId = Number(itemId);
+
+    if (confirmingItems.has(numericItemId)) return;
+
+    let order = null;
+    let medicine = null;
+
+    for (const currentOrder of orders) {
+        const found = currentOrder.items.find(
+            item => Number(item.id) === numericItemId
+        );
+
+        if (found) {
+            order = currentOrder;
+            medicine = found;
+            break;
+        }
+    }
+
+    if (!medicine || !order) {
+        alert("اطلاعات داروی موردنظر پیدا نشد.");
+        return;
+    }
+
+    const newValue = medicine.is_confirmed !== true;
+
+    const question = newValue
+        ? "آیا از تأیید داروی «" + medicine.medicine_name + "» مطمئن هستی؟"
+        : "آیا می‌خواهی تأیید داروی «" + medicine.medicine_name + "» لغو شود؟";
+
+    if (!confirm(question)) return;
+
+    confirmingItems.add(numericItemId);
+
+    if (button) {
+        button.disabled = true;
+        button.textContent = "...";
+    }
+
+    try {
+        const result = await db
+            .from("pharmacy_order_items")
+            .update({
+                is_confirmed: newValue
+            })
+            .eq("id", numericItemId)
+            .eq("pharmacy_id", pharmacyId)
+            .select("id, is_confirmed")
+            .single();
+
+        if (result.error) throw result.error;
+
+        medicine.is_confirmed = result.data.is_confirmed === true;
+
+        renderOrders();
+
+        showMessage(
+            newValue
+                ? "دارو با موفقیت تأیید شد."
+                : "تأیید دارو لغو شد."
+        );
+
+    } catch (error) {
+        console.error("Medicine confirmation error:", error);
+
+        alert(
+            "ذخیره تأیید دارو انجام نشد:\n" +
+            (error.message || "خطای نامشخص")
+        );
+
+        showMessage("ذخیره تأیید دارو با خطا مواجه شد.", true);
+
+    } finally {
+        confirmingItems.delete(numericItemId);
+        renderOrders();
     }
 }
 
@@ -747,8 +867,6 @@ function renderHistory() {
 async function updateShortageAfterDelivery(item, remaining) {
     const now = new Date().toISOString();
 
-    // اگر قلم سفارش به کسری متصل نیست، کسری جدید خودکار نساز.
-    // این کار مانع خطاهای جانبی در ثبت تحویل می‌شود.
     if (!item.shortage_id) {
         return;
     }
@@ -756,15 +874,13 @@ async function updateShortageAfterDelivery(item, remaining) {
     let updateData;
 
     if (remaining > 0) {
-        // شرط دیتابیس quantity >= 1 است.
         updateData = {
             quantity: Math.max(1, Math.ceil(remaining)),
             status: "partial",
             updated_at: now
         };
     } else {
-        // وقتی مانده صفر است، quantity را صفر نمی‌کنیم.
-        // مقدار قبلی حفظ می‌شود و فقط وضعیت تغییر می‌کند.
+        // به دلیل شرط quantity >= 1، مقدار quantity را صفر نمی‌کنیم.
         updateData = {
             status: "delivered",
             updated_at: now
@@ -889,7 +1005,6 @@ async function saveDelivery(orderId, button) {
             `[data-confirm="${item.id}"]`
         );
 
-        // قلمی که ویرایشگر آن باز نشده، در این مرحله ثبت نمی‌شود.
         if (!receivedInput || !offerInput) continue;
 
         const received = Number(receivedInput.value || 0);
@@ -937,7 +1052,7 @@ async function saveDelivery(orderId, button) {
             alert(
                 "لطفاً مقدار دریافتی داروی «" +
                 item.medicine_name +
-                "» را بررسی و تیک تأیید آن را فعال کن."
+                "» را بررسی و تیک تأیید مرحله تحویل آن را فعال کن."
             );
 
             confirmInput?.focus();
@@ -955,7 +1070,7 @@ async function saveDelivery(orderId, button) {
     if (!deliveryItems.length) {
         alert(
             "برای ثبت تحویل، ابتدا روی مداد دارو کلیک کن، " +
-            "تعداد دریافتی را وارد و تأیید کن."
+            "تعداد دریافتی را وارد و تأیید مرحله تحویل را فعال کن."
         );
         return;
     }
@@ -1025,13 +1140,13 @@ async function saveDelivery(orderId, button) {
                 );
             } catch (error) {
                 console.error("Shortage update error:", error);
+
                 shortageErrors.push(
                     row.item.medicine_name + ": " + error.message
                 );
             }
         }
 
-        // محاسبه مجدد تکمیل سفارش از اطلاعات دیتابیس
         const refreshed = await calculateOrderCompletion(order.id);
 
         let orderStatusError = null;
@@ -1068,7 +1183,7 @@ async function saveDelivery(orderId, button) {
             );
 
             alert(
-                "تحویل با موفقیت در تاریخچه ثبت شد.\n\n" +
+                "تحویل در تاریخچه ثبت شد.\n\n" +
                 "موارد جانبی نیازمند بررسی:\n" +
                 shortageErrors.join("\n") +
                 (orderStatusError ? "\n" + orderStatusError : "")
@@ -1128,8 +1243,6 @@ async function saveDelivery(orderId, button) {
 
     } finally {
         savingOrders.delete(numericOrderId);
-
-        // پس از رندر مجدد، دکمه قبلی ممکن است از DOM خارج شده باشد.
         renderOrders();
     }
 }
@@ -1173,9 +1286,23 @@ function setupEvents() {
         });
     });
 
-    // باز و بسته کردن فرم ویرایش هر دارو و ثبت تحویل
+    // رویدادهای کلیک در فهرست سفارش‌ها
     $("ordersList").addEventListener("click", event => {
-        const editButton = event.target.closest("[data-toggle-editor]");
+        const confirmButton = event.target.closest(
+            "[data-confirm-item]"
+        );
+
+        if (confirmButton) {
+            toggleMedicineConfirmation(
+                confirmButton.dataset.confirmItem,
+                confirmButton
+            );
+            return;
+        }
+
+        const editButton = event.target.closest(
+            "[data-toggle-editor]"
+        );
 
         if (editButton) {
             const itemId = editButton.dataset.toggleEditor;
@@ -1199,7 +1326,9 @@ function setupEvents() {
             return;
         }
 
-        const saveButton = event.target.closest("[data-save-delivery]");
+        const saveButton = event.target.closest(
+            "[data-save-delivery]"
+        );
 
         if (saveButton) {
             saveDelivery(
@@ -1209,7 +1338,7 @@ function setupEvents() {
         }
     });
 
-    // تغییر تعداد: تأیید قبلی باطل می‌شود.
+    // تغییر تعداد: تأیید مرحله تحویل باطل می‌شود.
     $("ordersList").addEventListener("input", event => {
         const input = event.target;
 
@@ -1231,7 +1360,7 @@ function setupEvents() {
         updateMedicinePreview(card, itemId);
     });
 
-    // ثبت تأیید کاربر برای مقدار واردشده
+    // ثبت تأیید مرحله تحویل
     $("ordersList").addEventListener("change", event => {
         const checkbox = event.target;
 
@@ -1295,7 +1424,9 @@ async function init() {
         await loadOrders();
         await loadHistory();
 
-        showMessage("اتصال برقرار است و اطلاعات تحویل بارگذاری شد.");
+        showMessage(
+            "اتصال برقرار است و اطلاعات تحویل بارگذاری شد."
+        );
 
         if (INVENTORY_ENABLED) {
             // اتصال انبار در مرحله راه‌اندازی دیتابیس انبار انجام می‌شود.
